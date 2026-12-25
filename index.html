@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>画法几何演示台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--ground:#2450d8;--bg:#fff;--ink:#12151d;--mute:#525a6b;--line:#cfd5e2;--soft:#eef1f8;--red:#d92b16;--blue:#2450d8;--yel:#f7bd3c;--btn:#2450d8}
+@media(prefers-color-scheme:dark){:root{--ground:#1b3a9e;--bg:#11141c;--ink:#eceff6;--mute:#a4adbf;--line:#323a4c;--soft:#1c2230;--red:#ff6a52;--blue:#86a4ff;--btn:#3d63e6}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+button,textarea,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible,summary:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--yel);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}
+.main{background:var(--btn);border-color:transparent;color:#fff;font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;background:var(--ground);height:58vh;height:min(58svh,560px);min-height:350px;overflow:hidden;color:#fff}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#hit{position:absolute;inset:0;touch-action:none;cursor:grab}#hit:active{cursor:grabbing}
+h1{position:absolute;left:16px;top:12px;margin:0;font:900 22px/1.1 "Noto Sans SC","PingFang SC",sans-serif;pointer-events:none}
+#tr{position:absolute;right:10px;top:8px;display:flex;gap:6px;align-items:center;--claude-color:#fff;--claude-background:transparent}
+.seg{position:absolute;left:10px;bottom:10px;display:flex}
+.seg button,#tools button{background:#ffffff1f;border-color:#ffffff59;color:#fff;font-size:14px;padding:0 11px;min-height:44px}
+.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg [aria-pressed=true],#tools [aria-pressed=true]{background:#fff;color:#1b3fb4;font-weight:600}
+#tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+#side{display:block}
+</style>
+<div id="app">
+<section id="stage" aria-label="演示区">
+  <canvas id="cb"></canvas><canvas id="cg"></canvas><canvas id="ct"></canvas>
+  <div id="hit" role="img" aria-label="三维演示与投影图，拖动可旋转"></div>
+  <h1>画法几何演示台</h1>
+  <div class="seg" role="group" aria-label="视图"><button id="v0">空间</button><button id="v1">投影图</button><button id="v2">对照</button></div>
+  <div id="tools"><button id="xray" aria-pressed="false">透视</button><button id="reset">复位</button><button id="save" hidden>存图</button></div>
+</section>
+<div id="side">
+<style>
+#step{padding:12px 16px 14px;border-bottom:1px solid var(--line)}
+#bar{display:flex;gap:3px;margin:-6px 0 0}
+#bar button{flex:1;min-height:30px;padding:0;border:0;background:none;border-radius:3px;position:relative}
+#bar button::before{content:"";position:absolute;inset:13px 0;background:var(--line);border-radius:2px}
+#bar button.on::before{background:var(--blue)}#bar button.now::before{background:var(--red);inset:11px 0}
+#cap{min-height:4.7em;margin:4px 0 10px;font-size:17px;max-width:42em}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nav button{min-width:52px}#nav #play{flex:1;max-width:220px}#num{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.pane{padding:16px}
+.pane h2{margin:0 0 8px;font-size:18px;line-height:1.3}
+textarea{width:100%;min-height:104px;resize:vertical;border:1px solid var(--line);border-radius:6px;background:var(--soft);padding:10px 12px;line-height:1.6;display:block}
+#in .row{margin-top:10px}
+.file{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:0 14px;cursor:pointer;position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+#msg{margin:10px 0 0;color:var(--mute);font-size:15px}#msg.bad{color:var(--red)}#msg:empty{display:none}
+#shot{display:flex;gap:10px;align-items:center;margin-top:10px}#shot img{height:72px;max-width:45%;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff}
+#par{background:var(--soft)}
+#sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:4px 20px}
+#sl label{display:grid;grid-template-columns:1fr auto;font-size:15px;align-items:baseline}
+#sl output{font-variant-numeric:tabular-nums;font-weight:600}
+#sl input{grid-column:1/-1;width:100%;height:34px;accent-color:var(--blue);margin:0}
+#ex h3{margin:12px 0 6px;font-size:15px;color:var(--mute);font-weight:500}#ex h3:first-of-type{margin-top:0}
+#ex .row button{font-size:15px;padding:0 12px}#ex button.on{background:var(--yel);color:#12151d;border-color:var(--yel)}
+#help{border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;font-size:18px}
+#syn{display:grid;gap:14px;margin:4px 0 8px}#syn p{margin:0 0 4px;color:var(--mute);font-size:15px}
+#syn button{display:block;text-align:left;width:100%;background:var(--soft);border:0;font-size:15px;min-height:44px;padding:8px 12px;margin-top:4px;white-space:normal;line-height:1.45}
+@media(min-width:900px){#app{grid-template-columns:minmax(0,1fr) 400px;height:100vh}#stage{height:100vh}#side{overflow-y:auto;height:100vh;border-left:1px solid var(--line)}h1{font-size:28px;top:18px;left:22px}}
+</style>
+<section id="step">
+  <div id="bar" aria-label="步骤"></div>
+  <p id="cap" aria-live="polite">正在准备第一个演示…</p>
+  <div class="row" id="nav"><button id="prev" aria-label="上一步">上一步</button><button id="play" class="main">播放</button><button id="next" aria-label="下一步">下一步</button><span id="num"></span></div>
+</section>
+<section id="in" class="pane">
+  <h2>指令</h2>
+  <textarea id="src" spellcheck="false" autocapitalize="off" aria-label="作图指令，每行一条">圆柱 半径24 高70
+圆柱 半径16 高80 轴X</textarea>
+  <div id="shot" hidden><img id="pic" alt="已选的题图"><button id="nopic">移除图片</button></div>
+  <div class="row"><button id="go" class="main">开始演示</button><label class="file" id="pick">发图识别<input id="file" type="file" accept="image/*"></label><button id="undo" disabled>撤销</button><button id="set" aria-expanded="false">识图设置</button></div>
+  <p id="msg" role="status"></p>
+  <style>#key{margin-top:14px;padding:14px;background:var(--soft);border-radius:6px}#key h3{margin:0 0 6px;font-size:17px}#key ol{margin:0 0 10px;padding-left:1.4em}#key label{display:block;font-size:15px;margin:10px 0 4px}#key input,#key select{width:100%;min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}#key a{color:var(--blue)}#key p{margin:10px 0 0;font-size:15px;color:var(--mute)}#kmsg{color:var(--ink)!important}#kloc{color:var(--red)!important;margin:0 0 6px!important}#pic{cursor:zoom-in}</style>
+  <div id="key" hidden>
+    <h3>识图设置，只用填一次</h3>
+    <ol><li><a id="kget" href="#" target="_blank" rel="noopener">打开平台</a>，用手机号注册并登录</li><li>新建一个 API Key，复制</li><li>粘贴到下面，点“保存并测试”</li></ol>
+    <p id="kloc" hidden>你现在是从本地文件打开的，看图平台多半会拒绝。识图请用网页链接打开，其他功能不受影响。</p>
+    <label for="kv">看图模型</label><select id="kv"></select>
+    <div id="kmy" hidden><label for="ku">接口地址</label><input id="ku" placeholder="https://…/v1" autocomplete="off"><label for="km">模型名</label><input id="km" autocomplete="off"></div>
+    <label for="kk">API Key</label><input id="kk" type="password" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="kok" class="main">保存并测试</button><button id="kdel" disabled>删除密钥</button></div>
+    <p id="kmsg" role="status"></p>
+    <p>密钥只存在这台设备的浏览器里，把网页或文件发给别人不会带出去。识图时，题图会发给你选的这家平台。</p>
+    <p>不想填密钥？<button id="copy">复制提示词，去别的 AI 里用</button></p>
+  </div>
+</section>
+<section id="par" class="pane"><h2>拖动参数</h2><div id="sl"></div></section>
+<section id="ex" class="pane"><h2>例题</h2><div id="exs"></div></section>
+<section class="pane" id="help"><details><summary>指令写法（点一下就加入）</summary><div id="syn"></div></details></section>
+</div>
+</div>
+<style>#view{position:fixed;inset:0;z-index:9;background:#000d;color:#fff;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px}#view img{max-width:100%;max-height:76vh;background:#fff}#view button{color:#12151d;background:#fff}</style>
+<div id="view" hidden><img id="big" alt="当前画面"><span>长按图片可以保存</span><button>关闭</button></div>
+<script>window.SOLO=1</script>
+<script>
+// 画法几何内核：几何（半空间/二次曲面的布尔体）、交线、轮廓线、可见性、网格
+// 坐标约定（国标第一角）：X 向左，Y 向前，Z 向上；V 面 y=0，H 面 z=0，W 面 x=0
+const Geo = (() => {
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+  mad = (a, d, t) => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
+const INF = Infinity, ALL = [[-INF, INF]];
+
+function frame(a) {
+  a = nrm(a);
+  if (a[2] > .9999) return [[1, 0, 0], [0, 1, 0], a];
+  if (a[0] > .9999) return [[0, 1, 0], [0, 0, 1], a];
+  if (a[1] > .9999) return [[0, 0, 1], [1, 0, 0], a];
+  const e1 = nrm(Math.abs(a[2]) < .9 ? cross([0, 0, 1], a) : cross([0, 1, 0], a));
+  return [e1, cross(a, e1), a];
+}
+
+// ---- 三种边界函数：0 平面 1 圆锥/圆柱 2 球；值 ≤0 为内侧 ----
+const plane = (n, p) => { n = nrm(n); return { t: 0, n, d: dot(n, p) }; };
+const coneF = (c, a, r, k, H) => { const [e1, e2, ax] = frame(a); return { t: 1, c, a: ax, r, k, H, e1, e2, s: 1 / Math.hypot(1, k) }; };
+const ball = (c, r) => ({ t: 2, c, r });
+function val(F, p) {
+  if (F.t === 0) return dot(F.n, p) - F.d;
+  const q = sub(p, F.c);
+  if (F.t === 2) return len(q) - F.r;
+  const h = dot(q, F.a);
+  return (Math.sqrt(Math.max(0, dot(q, q) - h * h)) - F.r - F.k * h) * F.s;
+}
+function grad(F, p) {
+  if (F.t === 0) return F.n;
+  const q = sub(p, F.c);
+  if (F.t === 2) return nrm(q);
+  const h = dot(q, F.a), e = nrm(mad(q, F.a, -h));
+  return mul(mad(e, F.a, -F.k), F.s);
+}
+// 沿 o+t·d 的二次式 A t²+2B t+C
+function quad(F, o, d) {
+  if (F.t === 0) return [0, dot(F.n, d) / 2, dot(F.n, o) - F.d];
+  const q = sub(o, F.c);
+  if (F.t === 2) return [dot(d, d), dot(q, d), dot(q, q) - F.r * F.r];
+  const h = dot(q, F.a), hd = dot(d, F.a), q0 = mad(q, F.a, -h), qd = mad(d, F.a, -hd), R = F.r + F.k * h;
+  return [dot(qd, qd) - F.k * F.k * hd * hd, dot(q0, qd) - F.k * hd * R, dot(q0, q0) - R * R];
+}
+function ray(F, o, d) {
+  const [A, B, C] = quad(F, o, d);
+  if (Math.abs(A) < 1e-12) {
+    if (Math.abs(B) < 1e-12) return C <= 0 ? ALL : [];
+    const t = -C / (2 * B); return B > 0 ? [[-INF, t]] : [[t, INF]];
+  }
+  const D = B * B - A * C;
+  if (D <= 0) return A > 0 ? [] : ALL;
+  const s = Math.sqrt(D), t1 = (-B - s) / A, t2 = (-B + s) / A;
+  return A > 0 ? [[t1, t2]] : [[-INF, t2], [t1, INF]];
+}
+const meet = (a, b) => { const r = []; for (const x of a) for (const y of b) { const l = Math.max(x[0], y[0]), h = Math.min(x[1], y[1]); if (h > l) r.push([l, h]); } return r.sort((p, q) => p[0] - q[0]); };
+const compl = a => { const r = []; let l = -INF; for (const x of a) { if (x[0] > l) r.push([l, x[0]]); l = Math.max(l, x[1]); } if (l < INF) r.push([l, INF]); return r; };
+const join = (a, b) => { const s = [...a, ...b].sort((p, q) => p[0] - q[0]), r = []; for (const x of s) { const e = r[r.length - 1]; if (e && x[0] <= e[1] + 1e-9) e[1] = Math.max(e[1], x[1]); else r.push([x[0], x[1]]); } return r; };
+function primRay(P, o, d) { let r = ALL; for (const F of P.fs) { r = meet(r, ray(F, o, d)); if (!r.length) break; } return r; }
+function solidRay(S, o, d) {
+  let r = [];
+  for (const { o: op, p } of S.ops) {
+    if (op !== '+' && !r.length) continue;
+    const q = primRay(p, o, d);
+    r = op === '+' ? join(r, q) : op === '-' ? (q.length ? meet(r, compl(q)) : r) : meet(r, q);
+  }
+  return r;
+}
+const inPrim = (P, p) => { for (const F of P.fs) if (val(F, p) > 0) return false; return true; };
+function inside(S, p) {
+  let r = false;
+  for (const { o, p: P } of S.ops) { if (o === '+') r = r || inPrim(P, p); else if (r) r = o === '-' ? !inPrim(P, p) : inPrim(P, p); }
+  return r;
+}
+
+// ---- 基本体 ----
+function hull(vs) {
+  const fs = [], faces = [], L = Math.max(...vs.map(len), 1), e = L * 1e-6;
+  for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) for (let k = j + 1; k < vs.length; k++) {
+    let n = cross(sub(vs[j], vs[i]), sub(vs[k], vs[i])); if (len(n) < e) continue;
+    let F = plane(n, vs[i]), lo = 0, hi = 0;
+    for (const v of vs) { const s = val(F, v); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+    if (lo < -e && hi > e || hi - lo < e) continue;
+    if (hi > e) F = plane(mul(n, -1), vs[i]);
+    if (fs.some(g => dot(g.n, F.n) > 1 - 1e-9 && Math.abs(g.d - F.d) < e * 10)) continue;
+    fs.push(F);
+    const on = vs.filter(v => Math.abs(val(F, v)) < e * 10), c = mul(on.reduce(add, [0, 0, 0]), 1 / on.length), [u, w] = frame(F.n);
+    faces.push(on.map(v => [Math.atan2(dot(sub(v, c), w), dot(sub(v, c), u)), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]));
+  }
+  if (fs.length < 4) throw Error('这些点不能围成立体（可能共面）');
+  return { kind: 'poly', fs, faces, vs, box: boxOf(vs) };
+}
+function boxOf(vs) { const lo = [INF, INF, INF], hi = [-INF, -INF, -INF]; for (const v of vs) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], v[i]); hi[i] = Math.max(hi[i], v[i]); } return [lo, hi]; }
+function round(c, a, r0, r1, H) { // 圆柱、圆锥、圆台：c 底心
+  a = nrm(a); const F = coneF(c, a, r0, (r1 - r0) / H, H), top = mad(c, a, H), ex = i => Math.sqrt(Math.max(0, 1 - a[i] * a[i]));
+  const fs = [F, plane(mul(a, -1), c), plane(a, top)];
+  return { kind: r0 === r1 ? 'cyl' : 'cone', fs, F, a, c, r0, r1, H, box: boxOf([0, 1, 2].flatMap(i => [[c, r0], [top, r1]].flatMap(([q, r]) => [1, -1].map(s => { const v = [...q]; v[i] += s * r * ex(i); return v; })))) };
+}
+const sphere = (c, r) => ({ kind: 'ball', fs: [ball(c, r)], c, r, box: [c.map(x => x - r), c.map(x => x + r)] });
+const hemi = (c, r) => ({ kind: 'ball', fs: [ball(c, r), plane([0, 0, -1], c)], c, r, half: 1, box: [[c[0] - r, c[1] - r, c[2]], c.map(x => x + r)] });
+const half = (n, p) => ({ kind: 'half', fs: [plane(n, p)] });
+
+// ---- 棱线与交线 ----
+const fnsOf = S => S.ops.flatMap((o, k) => o.p.fs.map((F, i) => ({ F, k, i })));
+function edgeOK(S, p, n1, n2, eps) { // 四象限占据判定：真正有折角才算棱
+  const c = dot(n1, n2), D = 1 - c * c; if (D < 1e-5) return null;
+  const e = eps / Math.sqrt(D), u1 = mul(sub(n1, mul(n2, c)), e), u2 = mul(sub(n2, mul(n1, c)), e);
+  const q = (a, b) => inside(S, [p[0] + a * u1[0] + b * u2[0], p[1] + a * u1[1] + b * u2[1], p[2] + a * u1[2] + b * u2[2]]);
+  const w = q(1, 1), x = q(1, -1), y = q(-1, 1), z = q(-1, -1);
+  return !(w === x && y === z || w === y && x === z);
+}
+const surfOK = (S, p, n, eps) => inside(S, mad(p, n, eps)) !== inside(S, mad(p, n, -eps));
+function cutLine(S, fns, o, d, lo, hi, ok) {
+  const ts = [lo, hi];
+  for (const { F } of fns) for (const iv of ray(F, o, d)) for (const t of iv) if (t > lo && t < hi) ts.push(t);
+  ts.sort((a, b) => a - b); const r = [], tiny = (hi - lo) * 1e-7;
+  for (let i = 0; i + 1 < ts.length; i++) {
+    if (ts[i + 1] - ts[i] < tiny || !ok(mad(o, d, (ts[i] + ts[i + 1]) / 2))) continue;
+    const e = r[r.length - 1]; if (e && ts[i] - e[1] < tiny * 2) e[1] = ts[i + 1]; else r.push([ts[i], ts[i + 1]]);
+  }
+  return r.map(([a, b]) => [mad(o, d, a), mad(o, d, b)]);
+}
+function trace(at, ok, a, b, N) { // 参数曲线 at(t)，只保留 ok 的部分，端点二分
+  const out = []; let run = null, pt = a, pv = false;
+  const good = t => { const p = at(t); if (!p) return false; let r = ok(p, t); if (r === null) { const q = at(t + 2e-3) || at(t - 2e-3); r = q ? !!ok(q, t) : false; } return r; };
+  const limit = (t0, t1) => { for (let i = 0; i < 26; i++) { const m = (t0 + t1) / 2; if (good(m)) t0 = m; else t1 = m; } return t0; };
+  for (let i = 0; i <= N; i++) {
+    const t = a + (b - a) * i / N, v = good(t);
+    if (v && !pv) { run = []; if (i) { const e = limit(t, pt); for (let j = 0; j < 5; j++) { const p = at(e + (t - e) * (j / 5) ** 2); p && run.push(p); } } run.push(at(t)); }
+    else if (v) run.push(at(t));
+    else if (pv) { const e = limit(pt, t); for (let j = 4; j >= 0; j--) { const p = at(e + (pt - e) * (j / 5) ** 2); p && run.push(p); } out.push(run); run = null; }
+    pv = v; pt = t;
+  }
+  if (run) out.push(run);
+  return out.filter(r => r.length > 1);
+}
+const zeros = (f, N = 360) => { const r = []; let a = 0, fa = f(1e-4); for (let i = 1; i <= N; i++) { const b = i / N * 2 * Math.PI + 1e-4, fb = f(b); if (fa * fb < 0) { let l = i === 1 ? 1e-4 : a, h = b, fl = fa; for (let k = 0; k < 40; k++) { const m = (l + h) / 2, fm = f(m); if (fm * fl > 0) { l = m; fl = fm; } else h = m; } r.push((l + h) / 2); } a = b; fa = fb; } return r; };
+
+function pair(S, fns, F, G, size, N) { // 两边界面的交线中属于立体棱线的部分
+  const eps = size * 5e-4;
+  if (F.t !== 1 && G.t === 1) [F, G] = [G, F];
+  if (F.t === 0 && G.t === 2) [F, G] = [G, F];
+  const ok = p => edgeOK(S, p, grad(F, p), grad(G, p), eps), L = r => r.map(p => ({ p, ln: 1 })), C = r => r.map(p => ({ p }));
+  if (F.t === 0) {
+    const u = cross(F.n, G.n), m = dot(u, u); if (m < 1e-9) return [];
+    const o = mul(add(mul(cross(G.n, u), F.d), mul(cross(u, F.n), G.d)), 1 / m), d = nrm(u), t = dot(sub(S.mid, o), d);
+    return L(cutLine(S, fns, o, d, t - size * 3, t + size * 3, ok));
+  }
+  if (F.t === 2) {
+    let P = G;
+    if (G.t === 2) { const v = sub(G.c, F.c), l = len(v); if (l < 1e-9) return []; const s = (l * l + F.r ** 2 - G.r ** 2) / 2 / l; P = plane(v, mad(F.c, nrm(v), s)); }
+    const h = val(P, F.c), r2 = F.r ** 2 - h * h; if (r2 <= size * size * 1e-9) return [];
+    const c = mad(F.c, P.n, -h), r = Math.sqrt(r2), [e1, e2] = frame(P.n);
+    return C(trace(a => mad(mad(c, e1, r * Math.cos(a)), e2, r * Math.sin(a)), ok, 0, 2 * Math.PI, N));
+  }
+  const e = a => add(mul(F.e1, Math.cos(a)), mul(F.e2, Math.sin(a))), base = a => mad(F.c, e(a), F.r), dir = a => mad(F.a, e(a), F.k);
+  const gen = a => cutLine(S, fns, base(a), dir(a), 0, F.H, ok);
+  let mx = 0; for (let i = 0; i < 24; i++) { const q = quad(G, base(i * .262), dir(i * .262)); mx = Math.max(mx, Math.abs(q[0]), Math.abs(q[1]) / size); }
+  if (mx < 1e-9) return L(zeros(a => quad(G, base(a), dir(a))[2]).flatMap(gen));
+  if (G.t === 0 && F.k && Math.abs(val(G, mad(F.c, F.a, -F.r / F.k))) < size * 1e-6) return L(zeros(a => dot(G.n, dir(a))).flatMap(gen));
+  const res = [];
+  for (const br of G.t === 0 ? [0] : [0, 1]) {
+    const at = a => {
+      const o = base(a), g = dir(a), [A, B, c] = quad(G, o, g); let h;
+      if (Math.abs(A) < 1e-10) { if (br || Math.abs(B) < 1e-12) return null; h = -c / (2 * B); }
+      else { let D = B * B - A * c; if (D < 0) { if (D > -1e-9 * size * size) D = 0; else return null; } h = (-B + (br ? 1 : -1) * Math.sqrt(D)) / A; }
+      if (h < -1e-7 * size || h > F.H + 1e-7 * size) return null;
+      const p = mad(o, g, h); return Math.abs(val(G, p)) > size * 1e-5 ? null : p;
+    };
+    res.push(...C(trace(at, ok, 0, 2 * Math.PI, N)));
+  }
+  return res;
+}
+// 两个基本体之间的线里，哪些算截交线、相贯线：排除共面棱、垂直孔的圆孔口、互相垂直的平面棱
+function special(S, a, b) {
+  const pa = S.ops[a.k], pb = S.ops[b.k], same = (F, P) => F.t === 0 && P.fs.some(G => G.t === 0 && Math.abs(dot(F.n, G.n)) > 1 - 1e-9 && Math.abs(G.d - F.d * Math.sign(dot(F.n, G.n))) < S.size * 1e-6);
+  if (same(a.F, pb.p) || same(b.F, pa.p)) return false;
+  if (pa.o === '*' || pb.o === '*') return true;
+  const [e, l] = a.k < b.k ? [a.F, b.F] : [b.F, a.F], op = a.k < b.k ? pb : pa; if (op.top) return false;
+  if (e.t === 0 && l.t === 1 && Math.abs(dot(e.n, l.a)) > .99999) return false;
+  if (e.t === 0 && l.t === 0 && op.o === '-') return false;
+  return true;
+}
+function edges(S, N = 120) {
+  const fns = fnsOf(S), out = [];
+  for (let i = 0; i < fns.length; i++) for (let j = i + 1; j < fns.length; j++) {
+    const a = fns[i], b = fns[j];
+    for (const c of pair(S, fns, a.F, b.F, S.size, N)) { c.x = a.k !== b.k && special(S, a, b); if (c.x && S.ops[Math.max(a.k, b.k)].o !== '*' && !c.ln && a.F.t + b.F.t === 1) { const [Q, L] = a.F.t ? [a.F, b.F] : [b.F, a.F]; if (Math.abs(dot(Q.a, L.n)) > .99999 && len(sub(c.p[0], c.p[c.p.length - 1])) < S.size * 1e-4) c.x = false; } c.k = Math.max(a.k, b.k); c.f = [a, b]; out.push(c); }
+  }
+  return out;
+}
+function section(S, F, N = 72) { // 平面 F 与立体的截交线
+  const T = mk([...S.ops, { o: '*', p: { fs: [F] } }], S), fns = fnsOf(T), out = [];
+  for (const g of fns.slice(0, -1)) for (const c of pair(T, fns, g.F, F, S.size, N)) { c.f = [g]; out.push(c); }
+  return out;
+}
+function silh(S, d, N = 72) { // 沿 d 方向观察的转向轮廓线
+  const fns = fnsOf(S), eps = S.size * 5e-4, out = [];
+  for (const { F, k } of fns) {
+    const ok = p => surfOK(S, p, grad(F, p), eps);
+    if (F.t === 1) {
+      const x = dot(F.e1, d), y = dot(F.e2, d), m = Math.hypot(x, y), q = F.k * dot(F.a, d) / m;
+      if (m < 1e-6 || Math.abs(q) >= 1) continue;
+      for (const s of [1, -1]) { const a = Math.atan2(y, x) + s * Math.acos(q), e = add(mul(F.e1, Math.cos(a)), mul(F.e2, Math.sin(a))); for (const p of cutLine(S, fns, mad(F.c, e, F.r), mad(F.a, e, F.k), 0, F.H, ok)) out.push({ p, ln: 1, sil: 1, k }); }
+    } else if (F.t === 2) {
+      const [e1, e2] = frame(d);
+      for (const p of trace(a => mad(mad(F.c, e1, F.r * Math.cos(a)), e2, F.r * Math.sin(a)), ok, 0, 2 * Math.PI, N)) out.push({ p, sil: 1, k });
+    }
+  }
+  return out;
+}
+function mk(ops, ref) {
+  const S = { ops };
+  if (ref) { S.size = ref.size; S.mid = ref.mid; S.box = ref.box; return S; }
+  const b = boxOf(ops.filter(o => o.o === '+').flatMap(o => o.p.box)); S.box = b; S.mid = mix(b[0], b[1], .5); S.size = Math.max(...sub(b[1], b[0]));
+  return S;
+}
+
+// ---- 可见性 ----
+function polyT(P, o, d) {
+  const a = dot(P.n, d); if (Math.abs(a) < 1e-9) return -INF;
+  const t = (P.d - dot(P.n, o)) / a, q = mad(o, d, t); return inPoly(P, q) ? t : -INF;
+}
+function inPoly(P, q) {
+  const ax = P.ax, u = (ax + 1) % 3, w = (ax + 2) % 3; let c = false; const v = P.v;
+  for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (v[i][w] > q[w] !== v[j][w] > q[w] && q[u] < (v[j][u] - v[i][u]) * (q[w] - v[i][w]) / (v[j][w] - v[i][w]) + v[i][u]) c = !c;
+  return c;
+}
+function mkPoly(v) { const n = nrm(cross(sub(v[1], v[0]), sub(v[2], v[0]))), m = n.map(Math.abs); return { v, n, d: dot(n, v[0]), ax: m.indexOf(Math.max(...m)) }; }
+function split(curves, O, d, quick) { // O={S,polys,size}
+  const ev = O.size * 5e-5, tol = O.size * 1e-2, out = [];
+  const far = q => { let t = -INF; if (O.S) { const r = solidRay(O.S, q, d); if (r.length) t = r[r.length - 1][1]; } for (const P of O.polys) t = Math.max(t, polyT(P, q, d)); return t; };
+  for (const c of curves) {
+    let ps = c.p;
+    if (ps.length === 2) { const n = quick ? 14 : 48; ps = Array.from({ length: n + 1 }, (_, i) => mix(c.p[0], c.p[1], i / n)); }
+    else if (quick && ps.length > 40) ps = ps.filter((_, i) => i % 2 === 0 || i === ps.length - 1);
+    let w0 = null;
+    const hid = (p, w) => far(mad(p, w, ev)) > tol && far(mad(p, w, -ev)) > tol;
+    let cur = null, ph = null, pp = null;
+    for (let i = 0; i < ps.length; i++) {
+      const w = cross(sub(ps[Math.min(i + 1, ps.length - 1)], ps[Math.max(i - 1, 0)]), d), l = len(w);
+      if (l > 1e-6) w0 = mul(w, 1 / l); else if (!w0) { if (c.p.length === 2) break; continue; }
+      let q = ps[i]; if (i === 0) q = mix(ps[0], ps[1], .02); if (i === ps.length - 1) q = mix(ps[i], ps[i - 1], .02);
+      const h = hid(q, w0);
+      if (ph === null) cur = { p: [ps[i]], h, c };
+      else if (h !== ph) {
+        let a = pp, b = ps[i]; for (let k = 0; k < (quick ? 5 : 14); k++) { const m = mix(a, b, .5); if (hid(m, w0) === ph) a = m; else b = m; }
+        cur.p.push(a); out.push(cur); cur = { p: [a, ps[i]], h, c };
+      } else cur.p.push(ps[i]);
+      ph = h; pp = ps[i];
+    }
+    if (cur && cur.p.length > 1) { if (c.p.length === 2) cur.p = [cur.p[0], cur.p[cur.p.length - 1]]; out.push(cur); }
+  }
+  for (const o of out) if (o.c.ln || o.c.p.length === 2) o.p = [o.p[0], o.p[o.p.length - 1]];
+  return out;
+}
+
+// ---- 着色网格 ----
+function cutPoly(P, F) {
+  const v = P.map(p => val(F, p)), t = 1e-9; let a = 0, b = 0; for (const x of v) { if (x > t) a = 1; if (x < -t) b = 1; }
+  if (!a) return [P, null]; if (!b) return [null, P];
+  const N = [], Q = [];
+  for (let i = 0; i < P.length; i++) {
+    const j = (i + 1) % P.length, p = P[i], q = P[j]; if (v[i] <= t) N.push(p); if (v[i] >= -t) Q.push(p);
+    if (v[i] > t && v[j] < -t || v[i] < -t && v[j] > t) {
+      let l = 0, h = 1, s = v[i] / (v[i] - v[j]), fl = v[i], m = mix(p, q, s);
+      if (F.t) for (let k = 0; k < 4; k++) { const f = val(F, m); if (f * fl > 0) { l = s; } else h = s; const fa = val(F, mix(p, q, l)), fb = val(F, mix(p, q, h)); s = fa === fb ? (l + h) / 2 : l + (h - l) * fa / (fa - fb); m = mix(p, q, s); }
+      N.push(m); Q.push(m);
+    }
+  }
+  return [N.length > 2 ? N : null, Q.length > 2 ? Q : null];
+}
+function gridCut(P, n, step) {
+  let L = [P]; const [u, w] = frame(n);
+  for (const e of [u, w]) {
+    const s = P.map(p => dot(p, e)), lo = Math.min(...s), hi = Math.max(...s);
+    for (let x = lo + step; x < hi - step * .01; x += step) { const F = { t: 0, n: e, d: x }, M = []; let done = []; for (const q of L) { const [a, b] = cutPoly(q, F); a && done.push(a); b && M.push(b); } L = [...done, ...M]; }
+  }
+  return L;
+}
+function mesh(S, tag = k => k, fine = 22) {
+  const eps = S.size * 5e-4, step = S.size / fine, pos = [], nor = [], col = [], area = {};
+  S.ops.forEach(({ p: P }, k) => {
+    const oth = S.ops.flatMap((o, j) => j === k ? [] : o.p.fs), curved = oth.some(F => F.t), curvedMe = P.kind !== 'poly' && P.kind !== 'half';
+    P.fs.forEach((F, i) => {
+      let ps = [];
+      if (F.t === 0) {
+        let v;
+        if (P.faces) v = P.faces[i];
+        else if (P.kind === 'half') {
+          const c = mad(S.mid, F.n, -val(F, S.mid)), [e1, e2] = frame(F.n), R = S.size * 2; v = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => mad(mad(c, e1, a * R), e2, b * R));
+          for (let a = 0; a < 3 && v; a++) for (const s of [1, -1]) { if (!v) break; const n = [0, 0, 0]; n[a] = s; const q = s > 0 ? S.box[1] : S.box[0]; v = cutPoly(v, plane(n, mad(q, n, .01)))[0]; }
+          if (!v) return;
+        } else {
+          const top = P.kind !== 'ball' && i === 2, c = P.kind === 'ball' ? P.c : top ? mad(P.c, P.a, P.H) : P.c, r = P.kind === 'ball' ? P.r : top ? P.r1 : P.r0; if (r < 1e-6) return;
+          const [e1, e2] = frame(P.kind === 'ball' ? [0, 0, 1] : P.a); v = Array.from({ length: 72 }, (_, j) => mad(mad(c, e1, r * Math.cos(j * Math.PI / 36)), e2, r * Math.sin(j * Math.PI / 36)));
+        }
+        ps = curved ? gridCut(v, F.n, step) : [v];
+      } else if (F.t === 1) {
+        const n = 72, m = curved ? Math.max(1, Math.ceil(F.H / step)) : 1, at = (a, h) => { const e = add(mul(F.e1, Math.cos(a)), mul(F.e2, Math.sin(a))); return mad(mad(F.c, F.a, h), e, F.r + F.k * h); };
+        for (let a = 0; a < n; a++) for (let h = 0; h < m; h++) { const A = a * 2 * Math.PI / n, B = (a + 1) * 2 * Math.PI / n, h0 = F.H * h / m, h1 = F.H * (h + 1) / m; ps.push([at(A, h0), at(B, h0), at(B, h1), at(A, h1)]); }
+      } else {
+        const n = 60, m = 30, at = (a, b) => [F.c[0] + F.r * Math.cos(b) * Math.cos(a), F.c[1] + F.r * Math.cos(b) * Math.sin(a), F.c[2] + F.r * Math.sin(b)];
+        for (let a = 0; a < n; a++) for (let b = P.half ? m / 2 : 0; b < m; b++) { const A = a * 2 * Math.PI / n, B = (a + 1) * 2 * Math.PI / n, b0 = (b / m - .5) * Math.PI, b1 = ((b + 1) / m - .5) * Math.PI; ps.push([at(A, b0), at(B, b0), at(B, b1), at(A, b1)]); }
+      }
+      for (const G of oth) { const nx = []; for (const q of ps) { const [a, b] = cutPoly(q, G); a && nx.push(a); b && nx.push(b); } ps = nx; }
+      const T = tag(k, P, i);
+      for (const q of ps) {
+        let c = mul(q.reduce(add, [0, 0, 0]), 1 / q.length); if (F.t) for (let j = 0; j < 2; j++) c = mad(c, grad(F, c), -val(F, c) / (F.s || 1) * (F.s || 1));
+        const n = grad(F, c), a = inside(S, mad(c, n, -eps)), b = inside(S, mad(c, n, eps)); if (a === b) continue;
+        const sg = b ? -1 : 1;
+        for (let j = 1; j + 1 < q.length; j++) {
+          area[k + ':' + i] = (area[k + ':' + i] || 0) + len(cross(sub(q[j], q[0]), sub(q[j + 1], q[0]))) / 2;
+          for (const v of [q[0], q[j], q[j + 1]]) { let g = grad(F, v); if (!(len(g) > .5)) g = n; pos.push(...v); nor.push(g[0] * sg, g[1] * sg, g[2] * sg); col.push(T); }
+        }
+      }
+    });
+  });
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), n: col.length, area };
+}
+return { add, sub, mul, dot, cross, len, nrm, mix, mad, frame, plane, val, grad, hull, round, sphere, hemi, half, boxOf, mk, edges, section, silh, split, mesh, mkPoly, inPoly, polyT, inside, solidRay };
+})();
+if (typeof module !== 'undefined') module.exports = Geo;
+</script>
+<script>
+// 指令 → 场景：解析、定位、生成分步演示
+const Script = (() => {
+const g = typeof Geo !== 'undefined' ? Geo : require('./geo.js');
+const { add, sub, mul, dot, cross, len, nrm, mix, mad } = g;
+const D = 180 / Math.PI, f1 = x => String(Math.round(x * 10) / 10), f2 = x => String(Math.round(x * 100) / 100);
+const FW = { '（': '(', '）': ')', '，': ',', '、': ',', '：': ':', '＝': '=', '　': ' ', '。': ' ', '－': '-', '—': '-', '–': '-', '′': "'", '’': "'", '‘': "'", '＋': '+', '\t': ' ', '−': '-', '∠': ' ', '；': ';' };
+const norm = s => s.replace(/[\s\S]/g, c => FW[c] || (c >= '０' && c <= '９' ? String.fromCharCode(c.charCodeAt(0) - 0xFEE0) : c >= '₀' && c <= '₉' ? String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48) : c));
+const NUM = '(-?\\d+(?:\\.\\d+)?)', VEC = '\\(\\s*' + NUM + '\\s*,\\s*' + NUM + '\\s*,\\s*' + NUM + '\\s*\\)', PN = "[A-Z][0-9]*'?";
+const sub1 = n => n.replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]).replace(/'/g, '′'), low = n => sub1(n[0].toLowerCase() + n.slice(1));
+
+class Line {
+  constructor(raw, at, refs) { this.raw = raw; this.t = norm(raw); this.at = at; this.refs = refs; this.miss = []; }
+  mask(i, n) { this.t = this.t.slice(0, i) + ' '.repeat(n) + this.t.slice(i + n); }
+  has(re) { const m = re.exec(this.t); if (m) this.mask(m.index, m[0].length); return m; }
+  num(re, label, def, word) {
+    const m = new RegExp(re).exec(this.t);
+    if (!m) { if (def !== undefined && word) this.miss.push(word + def); return def; }
+    const s = m.index + m[0].lastIndexOf(m[1]); this.refs.push({ at: this.at + s, n: m[1].length, v: +m[1], label, ang: /角|转/.test(label) }); this.mask(m.index, m[0].length); return +m[1];
+  }
+  vec(re, label, free) {
+    const m = new RegExp(re + VEC).exec(this.t); if (!m) return null; const k = m.length - 3; let s = m.index + m[0].lastIndexOf('('); const ids = [];
+    for (let i = 0; i < 3; i++) { const v = m[k + i]; s = this.t.indexOf(v, s + 1); ids.push(this.refs.length); this.refs.push({ at: this.at + s, n: v.length, v: +v, label: label + ' ' + 'xyz'[i], free: 1 }); s += v.length - 1; }
+    this.mask(m.index, m[0].length); const r = [+m[k], +m[k + 1], +m[k + 2]]; r.ids = ids; r.name = m.length > 4 ? m[1] : null; return r;
+  }
+  names() { return this.t.match(new RegExp(PN, 'g')) || []; }
+}
+const CN = { 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8 }, NC = '〇一二三四五六七八九十';
+
+function solidCmd(L, nth) {
+  const c = { op: null, z: 'solid' };
+  const o = L.has(/叠加|并上|加上|再加|加|挖去|挖|减去|减|穿孔|钻孔|打孔|开槽/); if (o) c.op = /挖|减|孔|槽/.test(o[0]) ? '-' : '+';
+  const nm = L.has(new RegExp('((?:' + PN + ')+)-((?:' + PN + ')+)')); if (nm) c.nm = [nm[1], nm[2]].map(s => s.match(new RegExp(PN, 'g')));
+  const m = L.has(/正方体|立方体|长方体|半球|圆?球体?|圆柱|圆锥|圆台|(?:正|直)*([三四五六七八])棱([柱锥台])|棱([柱锥台])|多面体/); if (!m) return null;
+  let k = m[0]; if (m[1]) { c.n = CN[m[1]]; k = '棱' + m[2]; } if (m[3]) c.n = 0;
+  if (/体$/.test(k) && /球/.test(k)) k = '球'; if (k === '圆球') k = '球'; if (k === '立方体') k = '正方体';
+  c.k = k; c.c = L.vec('(?:中心|球心)\\s*', '中心'); c.b = L.vec('底心\\s*', '底心'); c.o = L.vec('偏移\\s*', '偏移'); c.top = !!L.has(/(?:在)?(?:顶面|上方|顶上)/);
+  const av = L.vec('轴线?\\s*', '轴'), ax = av ? null : L.has(/轴线?\s*[:=]?\s*([XYZxyz])|沿\s*([XYZxyz])\s*轴?|([XYZxyz])\s*(?:轴|向|方向)|水平|铅垂|竖直|侧垂|正垂/);
+  c.ax = av ? [av[0], av[1], av[2]] : !ax ? [0, 0, 1] : (s => s === 'x' || /水平|侧垂/.test(s) ? [1, 0, 0] : s === 'y' || /正垂/.test(s) ? [0, 1, 0] : [0, 0, 1])((ax[1] || ax[2] || ax[3] || ax[0]).toLowerCase());
+  c.rot = L.num('转\\s*' + NUM + '\\s*[°度]?', '转角', 0);
+  const S = '\\s*(?:为|是|约|等于)?\\s*[:=]?\\s*', any = lb => { const m = new RegExp(NUM).exec(L.t); return m ? L.num(NUM, lb) : undefined; }, tag = nth ? '②③④⑤⑥⑦⑧⑨'[nth - 1] || '' : '';
+  const q = (re, lb, def) => { const l = tag + k.replace('棱', c.n ? NC[c.n] + '棱' : '棱') + ' ' + lb, v = L.num(re + S + NUM, l); if (v !== undefined) return v; return { re, lb, l, def }; };
+  const fill = o => { for (const [i, v] of Object.entries(o)) if (v && v.re) { const w = any(v.l); if (w !== undefined) o[i] = w; else { L.miss.push(v.lb + v.def); o[i] = v.def; } } return o; };
+  if (c.nm && !c.n && /棱|多面体/.test(k)) { c.z = 'hull'; c.names = [...c.nm[0], ...c.nm[1]]; return c; }
+  if (k === '多面体') { c.z = 'hull'; c.names = L.names(); if (c.names.length < 4) throw Error('多面体至少需要 4 个已定义的点'); return c; }
+  if (k === '正方体') Object.assign(c, fill({ a: q('(?:棱长|边长|边)', '棱长', 40) }));
+  else if (k === '长方体') Object.assign(c, fill({ l: q('长', '长', 60), w: q('宽', '宽', 40), h: q('高', '高', 30) }));
+  else if (k === '球' || k === '半球') { const d = L.num('(?:直径|[φΦ⌀ø])' + S + NUM, tag + k + ' 直径'); if (d) c.r = d / 2; else Object.assign(c, fill({ r: q('(?:半径|[rR])', '半径', 30) })); }
+  else if (k === '圆台') Object.assign(c, fill({ r: q('(?:下底?半径|底半径)', '下半径', 26), r1: q('(?:上底?半径|顶半径)', '上半径', 14), h: q('(?:高|[hH])', '高', 40) }));
+  else if (/圆/.test(k)) { const d = L.num('(?:直径|[φΦ⌀ø])' + S + NUM, tag + k + ' 直径'); if (d) { c.r = d / 2; Object.assign(c, fill({ h: q('(?:高|长|[hH])', '高', 60) })); } else Object.assign(c, fill({ r: q('(?:半径|[rR])', '半径', 20), h: q('(?:高|长|[hH])', '高', 60) })); }
+  else {
+    if (!c.n) { c.n = c.nm ? Math.max(c.nm[0].length, c.nm[1].length) : 4; if (c.n < 3) c.n = 4; }
+    const R = L.num('(?:外接圆)?半径' + S + NUM, k + ' 外接圆半径'), u = k === '棱台' ? { a1: q('(?:上底?边长|顶边长?)', '上边长', 16) } : {};
+    if (R) { c.R = R; Object.assign(c, fill({ ...u, h: q('(?:高|[hH])', '高', 50) })); } else Object.assign(c, fill({ a: q('(?:下底?边长|底边长?|底面边长|边长|边)', '边长', c.n > 5 ? 22 : 36), ...u, h: q('(?:高|[hH])', '高', 50) }));
+  }
+  if (c.nm && c.nm[0].length + c.nm[1].length < 4) c.nm = null;
+  return c;
+}
+function cutCmd(L) {
+  const c = { z: 'cut' }; L.has(/截平面|截切|截去|截|切/);
+  const s = L.has(/(?:去掉?|移去|切掉|去除)\s*([上下左右前后])[部面半方]*/); c.side = s && s[1]; c.keep = !!L.has(/不移去|不去|只画交线|保留全部|只画/);
+  const p = L.vec('过\\s*(?:点)?\\s*', '截平面过'), n = L.vec('法向量?\\s*[:=]?\\s*', '法向');
+  if (n) return { ...c, n: [n[0], n[1], n[2]], p: p || [0, 0, 20] };
+  const e = /([xyzXYZ])\s*=/.exec(L.t);
+  if (e) { const i = 'xyz'.indexOf(e[1].toLowerCase()); L.mask(e.index, 2 + e[0].length - 2); const v = L.num(NUM, '截平面 ' + 'xyz'[i]); return { ...c, n: [0, 1, 2].map(j => +(i === j)), p: [0, 1, 2].map(j => i === j ? v : 0) }; }
+  const k = L.has(/水平面|正平面|侧平面|正垂面|侧垂面|铅垂面|斜面/);
+  if (k) {
+    c.k = k[0] === '斜面' ? '正垂面' : k[0]; let h;
+    if (/平面/.test(c.k)) { h = L.num('(?:高|距|位置|偏)?\\s*[:=]?\\s*' + NUM, '截平面 位置', 20, '高'); const i = { 水平面: 2, 正平面: 1, 侧平面: 0 }[c.k]; return { ...c, n: [0, 1, 2].map(j => +(i === j)), p: [0, 1, 2].map(j => i === j ? h : 0) }; }
+    const a = L.num(NUM + '\\s*[°度]', '截平面 倾角', 45, ' ') ?? 45, r = a / D; if (L.miss.length) L.miss = ['45°'];
+    if (!p) h = L.num('高\\s*[:=]?\\s*' + NUM, '截平面 高度', c.k === '铅垂面' ? 0 : 30, c.k === '铅垂面' ? '' : '高'); else c.p = p;
+    c.ang = a; c.n = c.k === '正垂面' ? [Math.sin(r), 0, Math.cos(r)] : c.k === '侧垂面' ? [0, Math.sin(r), Math.cos(r)] : [Math.sin(r), Math.cos(r), 0]; c.p = c.p || [0, 0, h || 0]; return c;
+  }
+  const nm = L.names(); if (nm.length >= 3) return { ...c, names: nm.slice(0, 3), all: nm };
+  throw Error('没看懂截平面。可写：截 正垂面 45° 高30　或　截 过 A M N　或　截 z=20');
+}
+// 剩下没用到的字，说明这句话没有真正看懂，不能硬画
+const sol0 = t => /体|棱[柱锥台]|圆[柱锥台球]|球|截|切/.test(t);
+function strict(t) {
+  const x = t.replace(new RegExp(VEC, 'g'), ' ').replace(new RegExp(PN, 'g'), ' ').replace(/轴线|相贯|贯穿|截切|一个|个|单位|毫米|厘米|mm|cm|[画作做取用以在的和与并再把它为是有被所去面点过高中心处将请连接\d\s,.:()°度=+\-<>*/"“”;。]/g, '').trim();
+  if (x) throw Error('“' + x.slice(0, 12) + '”没看懂');
+}
+function parseLine(raw, at, refs, prev) {
+  const L = new Line(raw, at, refs); let t = L.t.trim(), m;
+  if (m = /^(?:说明|讲解|注|#)\s*(?:\(([^)]*)\))?\s*:?\s*(.*)$/.exec(t)) { const i = raw.search(/[:：]/); return { z: 'say', hl: (m[1] || '').split(',').map(s => s.trim()).filter(Boolean), txt: (i >= 0 ? raw.slice(i + 1) : m[2]).trim() }; }
+  if (m = /^标题\s*:?\s*(.*)$/.exec(t)) return { z: 'title', txt: m[1] };
+  const defs = L => { const r = []; let v; while (v = L.vec('(' + PN + ')\\s*', '?')) { v.ids.forEach((i, j) => L.refs[i].label = '点 ' + sub1(v.name) + ' ' + 'xyz'[j]); r.push({ name: v.name, at: v.index, p: [v[0], v[1], v[2]], ids: v.ids }); } return r; };
+  const names = new Line(raw, at, []).t.replace(new RegExp(VEC, 'g'), ' ').match(new RegExp(PN, 'g')) || [];
+  if (!sol0(t)) strict(t.replace(/真长|实长|换面法?|求|实形|距离|到|交点|交线|截[切平面]*|中点|分点|平面|三角形|四边形|多边形|矩形|直线|线段|棱/g, ''));
+  if (/真长|实长/.test(t)) { if (names.length < 2) throw Error('写法：真长 AB'); return { z: 'tl', n: names.slice(0, 2) }; }
+  if (/换面|实形/.test(t)) { if (names.length < 2) throw Error('写法：换面 AB 或 换面 ABC'); return names.length === 2 ? { z: 'aux2', n: names } : { z: 'aux3', n: names.slice(0, 3) }; }
+  if (/距离/.test(t)) { if (names.length < 4) throw Error('写法：距离 D ABC'); return { z: 'dist', dp: names[0], n: names.slice(1, 4) }; }
+  if (/交点/.test(t)) { if (names.length < 5) throw Error('写法：交点 DE ABC'); return { z: 'pierce', l: names.slice(0, 2), n: names.slice(2, 5) }; }
+  if (/交线/.test(t) && names.length >= 6 && !/截/.test(t)) return { z: 'pp', a: names.slice(0, 3), b: names.slice(3, 6) };
+  const sol = /体|棱[柱锥台]|圆[柱锥台球]|球/.test(t);
+  if (/截|切/.test(t) && !(sol && !/截/.test(t))) { const c = cutCmd(L); strict(L.t); return Object.assign(c, { miss: L.miss }); }
+  if (sol) { const c = solidCmd(L, prev.filter(q => /solid|hull/.test(q.z)).length); if (c) { strict(L.t); return Object.assign(c, { miss: L.miss }); } }
+  if (m = /中点/.test(t)) { if (names.length < 3) throw Error('写法：中点 M AB'); return { z: 'mid', n: names, k: .5 }; }
+  if (/分点/.test(t)) { const r = /(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(t); if (!r || names.length < 3) throw Error('写法：分点 M AB 1:2（AM:MB=1:2）'); return { z: 'mid', n: names, k: +r[1] / (+r[1] + +r[2]), r: r[0] }; }
+  if (/平面|三角形|四边形|多边形|矩形/.test(t)) { const d = defs(L); if (names.length < 3) throw Error('写法：平面 ABC'); return { z: 'poly', d, n: names }; }
+  if (/直线|线段|连|棱/.test(t)) { const d = defs(L); if (names.length < 2) throw Error('写法：直线 AB'); const s = []; const g = t.replace(new RegExp(VEC, 'g'), '').replace(/直线|线段|连接?|棱/g, ' ').split(/[ ,]+/).map(x => x.match(new RegExp(PN, 'g')) || []).filter(x => x.length); if (g.every(x => x.length === 2)) s.push(...g); else for (let i = 0; i + 1 < names.length; i++) s.push([names[i], names[i + 1]]); return { z: 'seg', d, s }; }
+  const d = defs(L); if (d.length) return { z: 'pt', d };
+  throw Error('没看懂这一行');
+}
+
+const lineKind = d => { const e = 1e-6, x = Math.abs(d[0]) < e, y = Math.abs(d[1]) < e, z = Math.abs(d[2]) < e; return x && y ? '铅垂线：H 面投影积聚成一点' : x && z ? '正垂线：V 面投影积聚成一点' : y && z ? '侧垂线：W 面投影积聚成一点' : z ? '水平线：水平投影反映真长' : y ? '正平线：正面投影反映真长' : x ? '侧平线：侧面投影反映真长' : '一般位置直线：三个投影都比真长短'; };
+const planeKind = n => { const x = Math.abs(n[0]) < 1e-6, y = Math.abs(n[1]) < 1e-6, z = Math.abs(n[2]) < 1e-6; return x && y ? '水平面：水平投影反映实形' : x && z ? '正平面：正面投影反映实形' : y && z ? '侧平面：侧面投影反映实形' : z ? '铅垂面：水平投影积聚成直线' : y ? '正垂面：正面投影积聚成直线' : x ? '侧垂面：侧面投影积聚成直线' : '一般位置平面：三个投影都是类似形'; };
+
+function build(src, opt = {}) {
+  // 口语里的“……被……截切”“……和……相贯”拆成两行
+  src = src.replace(/^(.*(?:棱?[柱锥台]|球|体).*?)[，,]?\s*被(?=.*[截切])/gm, '$1\n').replace(/^(.*(?:[柱锥台]|球|体).*?)[和与](?=.*(?:[柱锥台]|球|体).*(?:相贯|相交))/gm, '$1\n');
+  const refs = [], cmds = [], errs = []; let at = 0, text = src, changed = false; const lines = [];
+  for (const seg of src.split(/(\n|;|；)/)) {
+    if (/^(\n|;|；)$/.test(seg) || !seg.trim()) { at += seg.length; continue; }
+    // “……被……截切”拆成两句
+    try { const c = parseLine(seg, at, refs, cmds); c.src = seg.trim(); c.at = at; c.end = at + seg.trimEnd().length; cmds.push(c); if (c.miss && c.miss.length) lines.push([c.end, ' ' + c.miss.join(' ').trim()]); }
+    catch (e) { errs.push({ line: seg.trim(), msg: e.message }); }
+    at += seg.length;
+  }
+  if (lines.length && !opt.again) { for (const [p, s] of lines.reverse()) text = text.slice(0, p) + s + text.slice(p); return Object.assign(build(text, { ...opt, again: 1 }), { text, changed: true }); }
+  if (errs.length) return { errs, text: src };
+  if (!cmds.some(c => !/say|title/.test(c.z))) return { errs: [{ line: '', msg: '还没有图形指令' }], text: src };
+  try {
+    const abs = cmds.some(c => c.d && c.d.length);
+    // 内部统一换算到便于作图的大小，标注仍用原尺寸
+    const scaled = K => cmds.map(c => { const q = { ...c, raw: c }, v = a => Array.isArray(a) && typeof a[0] === 'number' ? a.map(x => x * K) : a; if (c.d) q.d = c.d.map(d => ({ ...d, p: v(d.p) })); for (const f of ['c', 'b', 'o', 'p']) q[f] = v(c[f]); for (const f of ['a', 'a1', 'l', 'w', 'h', 'r', 'r1', 'R']) if (typeof c[f] === 'number') q[f] = c[f] * K; return q; });
+    let list = scaled(1), G = geom(list, [0, 0, 0]), K = 1;
+    if (G.real < 20 || G.real > 220) { K = [50, 20, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01].find(k => G.real * k <= 110) || .005; list = scaled(K); G = geom(list, [0, 0, 0]); }
+    const m = Math.max(8, Math.round(G.size * .22 / 2) * 2);
+    const off = [0, 1, 2].map(i => abs ? Math.max(0, -Math.floor(G.lo[i] - 0)) && Math.ceil(-G.lo[i]) + 4 : Math.ceil(m - G.lo[i]));
+    if (off.some(Boolean)) { list = scaled(K); G = geom(list, off); }
+    G.off = off; G.refs = refs; G.text = src; G.cmds = list; G.K = K; G.errs = [];
+    if (!opt.light) steps(G); return G;
+  } catch (e) { if (!e.user && typeof process !== 'undefined' && process.env.DG) throw e; return { errs: [{ line: '', msg: e.message }], text: src }; }
+}
+
+function geom(cmds, off) {
+  const pts = {}, segs = [], polys = [], ops = [], stages = [], T = v => add(v, off);
+  const P = n => { if (!pts[n]) throw Error('点 ' + sub1(n) + ' 还没有定义'); return pts[n].p; };
+  const def = (n, p, x = {}) => { pts[n] = { n, p, ...x }; };
+  const curBox = () => g.boxOf(ops.filter(o => o.o === '+').flatMap(o => o.p.box));
+  for (const c of cmds) {
+    for (const d of c.d || []) def(d.name, T(d.p), { ids: d.ids });
+    if (c.z === 'seg') for (const s of c.s) { if (len(sub(P(s[0]), P(s[1]))) < 1e-9) throw Error(s.join('') + ' 两端点重合'); segs.push({ n: s, c }); }
+    if (c.z === 'poly') { const v = c.n.map(P); if (len(cross(sub(v[1], v[0]), sub(v[2], v[0]))) < 1e-6) throw Error(c.n.join('') + ' 三点共线，不能确定平面'); const q = g.mkPoly(v); if (v.some(p => Math.abs(dot(q.n, p) - q.d) > 1e-3)) throw Error(c.n.join('') + ' 各点不共面'); polys.push(Object.assign(q, { names: c.n, c })); }
+    if (/^(tl|aux2|aux3|dist|pierce|pp)$/.test(c.z)) [c.dp, c.n, c.l, c.a, c.b].flat().filter(x => typeof x === 'string').forEach(P);
+    if (c.z === 'mid') def(c.n[0], mix(P(c.n[1]), P(c.n[2]), c.k), { mid: 1 });
+    if (c.z === 'solid' || c.z === 'hull') {
+      const first = !ops.length, o = c.op || '+'; if (first && o === '-') throw Error('要先有一个立体，才能挖切');
+      let p;
+      if (c.z === 'hull') { p = g.hull(c.names.map(P)); c.label = (c.k === '多面体' ? '多面体 ' : c.k + ' ') + (c.nm ? c.nm.map(a => a.map(sub1).join('')).join('-') : c.names.map(sub1).join('')); }
+      else {
+        const [e1, e2, a] = g.frame(/方体/.test(c.k) ? [0, 0, 1] : c.ax), box = first ? null : curBox();
+        const H = c.k === '球' ? 0 : c.k === '半球' ? 0 : c.k === '正方体' ? c.a : c.h;
+        let base = first ? T([0, 0, c.k === '球' ? c.r : 0]) : c.top ? [(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2, box[1][2]] : mad(mix(box[0], box[1], .5), a, -H / 2);
+        if (c.c) base = mad(T(c.c), a, -H / 2); if (c.b) base = T(c.b); if (c.o) base = add(base, c.o);
+        if (first && !c.c && !c.b && a[2] < .99) base = add(base, [0, 0, 0]);
+        const at = (x, y, z) => mad(mad(mad(base, e1, x), e2, y), a, z), rt = c.rot / D;
+        const ring = (n, R, z, w) => Array.from({ length: n }, (_, i) => { const s = (w + i * 360 / n) / D + rt; return at(R * Math.cos(s), R * Math.sin(s), z); });
+        let v = null, nb = 0;
+        if (/方体/.test(c.k)) { const l = c.k === '正方体' ? c.a : c.l, w = c.k === '正方体' ? c.a : c.w, cs = Math.cos(rt), sn = Math.sin(rt), q = [[1, -1], [1, 1], [-1, 1], [-1, -1]], mid = mad(base, a, H / 2); v = [-H / 2, H / 2].flatMap(z => q.map(([x, y]) => { const p = [x * l / 2, y * w / 2, z], k = nrm(c.ax); return add(mid, add(add(mul(p, cs), mul(cross(k, p), sn)), mul(k, dot(k, p) * (1 - cs)))); })); nb = 4; }
+        else if (/棱/.test(c.k)) { const n = c.n, R = c.R || c.a / 2 / Math.sin(Math.PI / n), w = n % 2 ? 90 - 360 / n * ((n - 1) / 2) : n % 4 ? -360 / n : -180 / n; v = ring(n, R, 0, w); nb = n; if (c.k === '棱锥') v.push(at(0, 0, H)); else v.push(...ring(n, c.k === '棱台' ? c.a1 / 2 / Math.sin(Math.PI / n) : R, H, w)); }
+        p = v ? g.hull(v) : c.k === '球' ? g.sphere(base, c.r) : c.k === '半球' ? g.hemi(base, c.r) : g.round(base, a, c.r, c.k === '圆柱' ? c.r : c.k === '圆锥' ? 0 : c.r1, H);
+        c.axis = a; c.base = base; c.H = H;
+        if (c.nm && v) { const N = c.nm, py = c.k === '棱锥'; const b = py ? N[1] : N[0], t = py ? N[0] : N[1]; if (b.length !== nb || t.length !== (py ? 1 : nb)) throw Error('顶点名个数与立体不符'); b.forEach((n, i) => def(n, v[i], { vx: 1 })); t.forEach((n, i) => def(n, v[nb + i], { vx: 1 })); }
+        c.label = (c.n ? '正' + NC[c.n] : '') + c.k + (c.nm ? ' ' + c.nm.map(a => a.map(sub1).join('')).join('-') : '');
+      }
+      p.kind2 = c.k; ops.push({ o, p, top: c.top }); const S = g.mk([...ops]); stages.push({ S, c }); c.si = stages.length - 1; c.p = p;
+    }
+    if (c.z === 'cut') {
+      if (!ops.length) throw Error('要先有一个立体，才能截切');
+      let n, p0; if (c.names) { const v = c.names.map(P); n = cross(sub(v[1], v[0]), sub(v[2], v[0])); if (len(n) < 1e-6) throw Error('截平面的三点共线'); n = nrm(n); p0 = v[0]; } else { n = nrm(c.n); p0 = T(c.p); }
+      const dir = { 上: [0, 0, 1], 下: [0, 0, -1], 左: [1, 0, 0], 右: [-1, 0, 0], 前: [0, 1, 0], 后: [0, -1, 0] }, keep = c.keep || c.names && !c.side;
+      let s = c.side ? dot(n, dir[c.side]) : 0; if (Math.abs(s) < 1e-6) s = Math.abs(n[2]) > 1e-6 ? n[2] : Math.abs(n[1]) > 1e-6 ? n[1] : n[0]; if (s < 0) n = mul(n, -1);
+      const prev = stages[stages.length - 1].S, F = g.plane(n, p0), h = { kind: 'half', fs: [F], box: [prev.mid, prev.mid] };
+      c.F = F; c.p0 = p0; c.kp = keep; c.prev = stages.length - 1; c.S = g.mk([...ops, { o: '*', p: h }], prev); c.curves = g.section(prev, F, 120);
+      if (!c.curves.length) throw Error('截平面没有与立体相交，换个位置试试');
+      if (!keep) { ops.push({ o: '*', p: h }); stages.push({ S: c.S, c }); c.si = stages.length - 1; }
+    }
+  }
+  const all = Object.values(pts).map(q => q.p), S = stages.length ? stages[stages.length - 1].S : null; if (S) all.push(...S.box);
+  if (!all.length) throw Error('还没有图形');
+  const [lo, hi] = g.boxOf(all), real = Math.max(...sub(hi, lo)) > 1e-9 && (S || all.length > 1) ? Math.max(...sub(hi, lo)) : Math.max(...hi.map(Math.abs)), size = Math.max(...sub(hi, lo), 20);
+  if (S) for (const s of stages) { s.S.size = size; }
+  return { pts, segs, polys, stages, S, lo, hi, size, real, P };
+}
+
+function secName(c, G) { // 截交线形状
+  const L1 = x => f1(x / G.K);
+  const S = G.stages[c.prev].S, n = c.F.n, lines = c.curves.filter(x => x.ln).length, crv = c.curves.length - lines;
+  if (S.ops.length === 1) {
+    const p = S.ops[0].p;
+    if (p.kind === 'ball') return '圆' + (p.half && lines ? '弧加直线段' : '') + (Math.max(...n.map(Math.abs)) > .9999 ? '，与投影面平行的那个投影反映实形' : '。截平面倾斜时，其投影为椭圆');
+    if (p.kind === 'cyl') { const k = Math.abs(dot(n, p.a)); if (k > .99999) return '圆（截平面⟂轴线）'; if (k < 1e-5) return '矩形（截平面∥轴线）'; return '椭圆' + (lines ? '弧加直线段（截平面切到了底面）' : '：短轴 ' + L1(2 * p.r0) + '，长轴 ' + L1(2 * p.r0 / k)); }
+    if (p.kind === 'cone') {
+      const k = Math.abs(dot(n, p.a)), th = Math.asin(Math.min(1, k)) , semi = Math.atan(Math.abs(p.r0 - p.r1) / p.H), A = mad(p.c, p.a, p.H * p.r0 / (p.r0 - p.r1)), b = lines ? '（与底面交出直线段）' : '';
+      const cut = Math.PI / 2 - th; // 截平面与轴线夹角
+      if (Math.abs(dot(n, A) - c.F.d) < G.size * 1e-5) return '过锥顶的三角形（两条素线加底边）'; if (k > .99999) return '圆（截平面⟂轴线）';
+      const ang = Math.asin(k); return (Math.abs(ang - semi) < .004 ? '抛物线：截平面∥一条素线' : ang > semi ? '椭圆：截平面与轴线夹角 ' + f1(ang * D) + '° ＞ 半锥角 ' + f1(semi * D) + '°' : '双曲线：截平面与轴线夹角 ' + f1(ang * D) + '° ＜ 半锥角 ' + f1(semi * D) + '°') + b;
+    }
+  }
+  return crv ? '由 ' + lines + ' 段直线和曲线围成的平面图形' : (lines === 3 ? '三角形' : (lines < 11 ? NC[lines] : lines) + '边形') + '，顶点在被截棱线上';
+}
+function crossName(c, G) {
+  const S = G.stages[c.si].S, xs = S.ops.slice(0, -1).filter(o => o.o === '+').map(o => o.p), q = c.p, rd = p => p.kind === 'cyl' || p.kind === 'cone';
+  if (xs.length === 1) {
+    const p = xs[0], both = rd(p) && rd(q);
+    const near = (p, a, c0) => { const v = sub(p, c0); return len(sub(v, mul(a, dot(v, a)))) < G.size * 1e-5; };
+    if (both && Math.abs(dot(p.a, q.a)) > .99999 && near(p.c, q.a, q.c) || rd(p) && q.kind === 'ball' && near(q.c, p.a, p.c) || rd(q) && p.kind === 'ball' && near(p.c, q.a, q.c)) return '两回转面共轴，相贯线是垂直于公共轴线的圆。';
+    if (p.kind === 'cyl' && q.kind === 'cyl') { const u = cross(p.a, q.a); if (len(u) > 1e-6 && Math.abs(dot(sub(q.c, p.c), nrm(u))) < G.size * 1e-5) return Math.abs(p.r0 - q.r0) < 1e-6 ? '两圆柱等径且轴线相交，相贯线退化为两条平面曲线（椭圆），在与两轴平行的投影面上投影成相交直线。' : '两圆柱轴线相交、直径不等，相贯线是封闭的空间曲线，弯向大圆柱的轴线。'; if (len(u) > 1e-6) return '两圆柱轴线交叉（偏交），相贯线是不对称的空间曲线。'; }
+    if (p.kind === 'poly' && q.kind === 'poly') return '两平面立体相贯，交线是空间折线，每段是两个棱面的交线。'; if (p.kind === 'poly' || q.kind === 'poly') return '平面立体与曲面立体相贯，交线由若干段平面曲线组成。';
+  }
+  return '相贯线是两立体表面的共有线，一般是封闭的空间曲线。';
+}
+
+function steps(G) {
+  const L1 = x => f1(x / G.K), L2 = x => f2(x / G.K), A1 = x => f1(x / G.K / G.K);
+  const { pts, P } = G, st = [], M = [], quads = []; G.marks = M; G.quads = quads; G.steps = st; let stage = -1; const pap = [], E = G.hi.map(v => v + (G.S && !Object.keys(pts).length ? Math.max(8, Math.round(G.size * .12)) : Math.max(12, Math.round(G.size * .2)))); G.ext = E;
+  const cost = qs => { const b = g.boxOf([[0, -E[1], 0], [E[0], E[2], 0], ...qs.map(q => [q[0], q[1], 0])]); return qs.reduce((s, q) => s + (q[1] > -2 && q[0] > -4 && q[0] < E[0] ? 3 : 0), 0) + 4 * Math.max((b[1][0] - b[0][0]) / (E[0] + 40), (b[1][1] - b[0][1]) / (E[1] + E[2] + 40)); };
+  const push = (cap, set = {}, hl = []) => st.push({ cap, set, hl }), pv = p => [p[0], p[2]], ph = p => [p[0], -p[1]], pw = p => [-p[1], p[2]];
+  const solid = !!G.S, nP = Object.keys(pts).length, first = Object.keys(pts)[0], nmA = first ? low(first) : 'a'; let proj = false, vis = false;
+  const project = () => {
+    if (proj) return; proj = true;
+    push(solid ? '从前向后投射，在 V 面得到正面投影（主视图）。实线可见，虚线不可见。' : `向 V 面作投射线，得正面投影 ${Object.keys(pts).slice(0, 4).map(n => low(n) + '′').join('、')}。`, { pV: 1, un: 0 });
+    push(solid ? '从上向下投射，在 H 面得到水平投影（俯视图）。' : `向 H 面作投射线，得水平投影 ${Object.keys(pts).slice(0, 4).map(low).join('、')}。`, { pH: 1, un: 0 });
+    push(solid ? '从左向右投射，在 W 面得到侧面投影（左视图）。' : `向 W 面作投射线，得侧面投影 ${Object.keys(pts).slice(0, 4).map(n => low(n) + '″').join('、')}。`, { pW: 1, un: 0 });
+    G.home = st.length - 1;
+    push('V 面不动，H 面绕 OX 轴向下转 90°，W 面绕 OZ 轴向右转 90°，三个投影面摊平成一张图纸。', { un: 1 });
+    push(solid ? '三等规律：主、俯视图长对正，主、左视图高平齐，俯、左视图宽相等。' : `投影规律：${nmA}${nmA}′⟂OX，${nmA}′${nmA}″⟂OZ，${nmA} 到 OX 的距离等于 ${nmA}″ 到 OZ 的距离。`, { link: 1, un: 1 });
+    const x = G.cmds.filter(c => c.z === 'cut' || c.sx);
+    if (x.length) push('红线是' + (x.some(c => c.z === 'cut') ? x.some(c => c.sx) ? '截交线和相贯线' : '截交线' : '相贯线') + '的三面投影。' + x.filter(c => c.z === 'cut').slice(0, 1).map(c => { const q = c.F.n.map(v => Math.abs(v) < 1e-6), z = [q[1] && 'V', q[2] && 'H', q[0] && 'W'].filter(Boolean); return z.length ? `截平面垂直于 ${z.join('、')} 面，交线在那里积聚成直线。` : '截平面处于一般位置，三个投影都是类似形。'; }).join(''), { link: 0, hot: 1, un: 1 }); else st[st.length - 1].set.hot = 1;
+  };
+  const hasX = k => g.edges(G.stages[k].S, 48).some(e => e.x && e.k === k);
+  const ptc = G.cmds.filter(c => c.z === 'pt'), many = ptc.flatMap(q => q.d).length > 3 ? ptc[0] : null;
+  for (const c of G.cmds) {
+    if (c.z === 'title') G.title = c.txt;
+    const nw = (c.d || []).map(d => d.name), show = Object.fromEntries(nw.map(n => ['p:' + n, 1]));
+    if (c.z === 'pt' && many) { if (c === many) push('按坐标定出各点：' + ptc.flatMap(q => q.d).map(d => `${sub1(d.name)}(${pts[d.name].p.map(L1).join(', ')})`).join('、') + '。', Object.fromEntries(ptc.flatMap(q => q.d).map(d => ['p:' + d.name, 1]))); }
+    else if (c.z === 'pt') for (const d of c.d) { const p = pts[d.name].p; push(`空间点 ${sub1(d.name)}(${p.map(L1).join(', ')})：距 W 面 ${L1(p[0])}，距 V 面 ${L1(p[1])}，距 H 面 ${L1(p[2])}。`, { ['p:' + d.name]: 1 }); }
+    if (c.z === 'mid') push(c.r ? `${sub1(c.n[0])} 在 ${sub1(c.n[1])}${sub1(c.n[2])} 上，分比 ${c.r}。分比在投影中保持不变。` : `取 ${sub1(c.n[1])}${sub1(c.n[2])} 的中点 ${sub1(c.n[0])}。`, { ['p:' + c.n[0]]: 1 });
+    if (c.z === 'seg') { const d = sub(P(c.s[0][1]), P(c.s[0][0])); for (const s of c.s) { show['s:' + s.join('')] = 1; s.forEach(n => show['p:' + n] = 1); } push(c.s.length === 1 ? `${c.s[0].map(sub1).join('')} 是${lineKind(d)}。` : '连接 ' + c.s.map(s => s.map(sub1).join('')).join('、') + '。', show); }
+    if (c.z === 'poly') { const q = G.polys.find(q => q.c === c); c.n.forEach(n => show['p:' + n] = 1); show['f:' + c.n.join('')] = 1; push(`平面 ${c.n.map(sub1).join('')} 是${planeKind(q.n)}。`, show); }
+    if (c.z === 'solid' || c.z === 'hull') {
+      const k = c.si, w = c.raw, dim = c.z === 'hull' ? '' : c.k === '长方体' ? `，长 ${w.l}、宽 ${w.w}、高 ${w.h}` : c.k === '正方体' ? `，棱长 ${w.a}` : [w.a && `边长 ${w.a}`, w.R && `外接圆半径 ${w.R}`, w.a1 && `上边长 ${w.a1}`, w.r && (w.r1 ? `下、上半径 ${w.r}、${w.r1}` : `半径 ${w.r}`), w.h && `高 ${w.h}`].filter(Boolean).map(s => '，' + s).join('');
+      const ax = !c.axis || /球|方/.test(c.k) ? '' : c.axis[2] > .999 ? '，轴线⟂H 面' : c.axis[0] > .999 ? '，轴线⟂W 面' : c.axis[1] > .999 ? '，轴线⟂V 面' : '，轴线倾斜';
+      const ns = Object.fromEntries([...(c.nm ? c.nm.flat() : c.names || [])].map(n => ['p:' + n, 1]));
+      if (c.op === '-') {
+        push(`用${c.label}${dim.replace('，','（')}${dim ? '）' : ''}去挖切。`, { ['tool' + k]: 1 }); c.sx = hasX(k); push(c.sx ? '挖去之后，内表面与外表面的交线（红色）就是相贯线。' : '挖去之后，内部的轮廓在投影图上按可见性画实线或虚线。', { stage: k, ['gh' + k]: 1, ['tool' + k]: 0, ['sw' + k]: 1 });
+      } else if (k > 0) { push(`再叠加${c.label}${dim}${ax}。`, { stage: k }); if (hasX(k)) { c.sx = 1; push('辅助平面法：用一组平面同时截两个立体，两条截交线的交点就在相贯线上，依次连起来。' + crossName(c, G), { ['sw' + k]: 1 }); } else { c.still = 1; st[st.length - 1].set['sw' + k] = 1; } }
+      else push(`${c.label}${dim}${ax}。`, { stage: k, ...ns });
+      stage = k;
+    }
+    if (c.z === 'cut') {
+      const k = G.cmds.indexOf(c), kd = planeKind(c.F.n).split('：')[0]; c.key = k;
+      push(c.names ? `作过 ${(c.all || c.names).map(sub1).join('、')} 三点的截平面（${kd}）。`.replace('三点', c.all && c.all.length > 3 ? '各点' : '三点') : `截平面是${kd}${c.ang !== undefined ? `，倾角 ${f1(c.ang)}°` : ''}。`, { ['cp' + k]: 1, ...Object.fromEntries((c.names || []).map(n => ['p:' + n, 1])) });
+      c.sec = c.sec || g.mesh(c.S, undefined, 16).area[c.S.ops.length - 1 + ':0'];
+      push('截交线是' + secName(c, G) + '。' + `截面面积约 ${A1(c.sec)}。`, { ['cx' + k]: 1 });
+      push(c.kp ? '截平面隐去，截交线留在立体表面。' : '移去被截掉的部分，露出断面。', c.kp ? { ['cp' + k]: 0 } : { stage: c.si, ['gh' + c.si]: 1, ['cp' + k]: 0 }); if (!c.kp) stage = c.si;
+    }
+    if (c.z === 'say') push(c.txt, c.un === undefined ? {} : { un: c.un }, c.hl);
+    if (/^(tl|aux2|aux3|dist|pierce|pp)$/.test(c.z)) { project(); construct(c); }
+  }
+  project();
+  G.vis = vis;
+
+  // ---- 作图过程 ----
+  function mark(k, sp, ty, a, o = {}) { M.push({ k, sp, ty, a, ...o }); if (sp === 'P') for (const q of a) pap.push(q); }
+  function seg3(a, b) { const n = a + b, r = b + a; if (!G.segs.some(s => s.n.join('') === n || s.n.join('') === r)) { G.segs.push({ n: [a, b] }); const f = st.find(s => s.set['p:' + b] || s.set['p:' + a]) || st[0]; f.set['s:' + n] = 1; } }
+  function construct(c) {
+    const id = 'c' + G.cmds.indexOf(c), S2 = (a, b) => [a[0] - b[0], a[1] - b[1]], A2 = (a, d, t) => [a[0] + d[0] * t, a[1] + d[1] * t], D2 = (a, b) => a[0] * b[0] + a[1] * b[1], U2 = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l]; };
+    const gap = Math.max(8, G.size * .16), clean = { link: 0, hot: 1, pV: 1, pH: 1, pW: 1 };
+    // 新轴：经过 o，方向 u，外侧 m；pts2 投影点，hs 到旧轴的距离
+    const axis = (k, src, m, lab, sides) => { const u = [-m[1], m[0]], o = A2([0, 0], m, Math.max(...src.map(p => D2(p, m))) + gap), t = src.map(p => D2(S2(p, o), u)); const a = A2(o, u, Math.min(...t) - 9), b = A2(o, u, Math.max(...t) + 9); mark(k, 'P', 'ln', [a, b], { w: 1.6, txt: lab, sides, m }); return p => A2(o, u, D2(S2(p, o), u)); };
+    if (c.z === 'tl') {
+      const [a, b] = c.n; seg3(a, b); const A = P(a), B = P(b), d = sub(B, A), L = len(d), z = Math.abs(d[2]), h = Math.hypot(d[0], d[1]), al = Math.asin(z / L) * D, be = Math.asin(Math.abs(d[1]) / L) * D, ga = Math.asin(Math.abs(d[0]) / L) * D, nm = sub1(a) + sub1(b);
+      if (z < 1e-6 || h < 1e-6) { push(z < 1e-6 ? `${nm} ∥ H 面，水平投影 ${low(a)}${low(b)} 就是真长 ${L2(L)}。` : `${nm} ⟂ H 面，正面投影 ${low(a)}′${low(b)}′ 就是真长 ${L2(L)}。`, { ...clean, un: 1 }); return; }
+      const lo = d[2] > 0 ? A : B, hi = d[2] > 0 ? B : A, nl = d[2] > 0 ? a : b, nh = d[2] > 0 ? b : a, Q = [hi[0], hi[1], lo[2]];
+      mark(id + 'a', '3', 'pg', [lo, hi, Q]); mark(id + 'a', '3', 'ln', [lo, Q], { dash: 1 }); mark(id + 'a', '3', 'ln', [Q, hi], { c: 'b', w: 2.6, txt: 'ΔZ=' + L1(z) }); mark(id + 'a', '3', 'ra', [Q, lo, hi]);
+      push(`过低端 ${sub1(nl)} 作水平线，得空间直角三角形：一条直角边等于水平投影 ${low(a)}${low(b)}，另一条等于 Z 坐标差 ${L1(z)}，斜边就是 ${nm} 的真长。`, { ...clean, [id + 'a']: 1, un: 0 });
+      const pl = ph(lo), pq = ph(hi), u = U2(S2(pq, pl)), cand = [[-u[1], u[0]], [u[1], -u[0]]], m = cand[0][1] < cand[1][1] ? cand[0] : cand[1], R = A2(pq, m, z), vl = pv(lo), vh = pv(hi);
+      mark(id + 'b', 'P', 'ln', [pl, pq], { c: 'b', w: 3 }); mark(id + 'b', 'P', 'ln', [vl, [vh[0], vl[1]]], { dash: 1 }); mark(id + 'b', 'P', 'ln', [[vh[0], vl[1]], vh], { c: 'b', w: 3, txt: 'ΔZ' });
+      push(`摊平后作图：以水平投影 ${low(nl)}${low(nh)} 为一条直角边，在 V 面上量出 ${low(nh)}′ 与 ${low(nl)}′ 的高度差 ΔZ。`, { [id + 'b']: 1, un: 1 });
+      mark(id + 'c', 'P', 'ln', [pq, R], { c: 'b', w: 3, txt: 'ΔZ' }); mark(id + 'c', 'P', 'ra', [pq, pl, R]);
+      push(`过 ${low(nh)} 作 ${low(nl)}${low(nh)} 的垂线，截取长度 ΔZ=${L1(z)}。`, { [id + 'c']: 1, un: 1 });
+      mark(id + 'd', 'P', 'ln', [pl, R], { c: 'r', w: 3.4, txt: '真长 ' + L1(L) }); mark(id + 'd', 'P', 'arc', [pl, pq, R], { txt: 'α' });
+      push(`斜边即真长：|${nm}| = √(${L1(h)}² + ${L1(z)}²) = ${L2(L)}。与 H 面倾角 α = ${f1(al)}°；同理 β = ${f1(be)}°，γ = ${f1(ga)}°。`, { [id + 'd']: 1, un: 1 });
+    }
+    if (c.z === 'aux2') {
+      const [a, b] = c.n; seg3(a, b); const A = P(a), B = P(b), d = sub(B, A), L = len(d), h = Math.hypot(d[0], d[1]), nm = sub1(a) + sub1(b); if (h < 1e-6) { push(`${nm} ⟂ H 面，已是投影面垂直线，不需要换面。`, { un: 1 }); return; }
+      const n3 = nrm([-d[1], d[0], 0]), s = dot(n3, [0, 1, 0]) < 0 ? -1 : 1, o3 = mad(A, n3, s * gap), u3 = nrm([d[0], d[1], 0]), tp = Math.max(A[2], B[2]) * 1.2, q0 = mad(o3, u3, -h * .15), q1 = mad(o3, u3, h * 1.15);
+      quads.push({ k: id + 'a', v: [[q0[0], q0[1], 0], [q1[0], q1[1], 0], [q1[0], q1[1], tp], [q0[0], q0[1], tp]], txt: 'V₁' });
+      push(`一次换面：保留 H 面，新设 V₁ 面，使它平行于 ${nm} 且垂直于 H。${nm} 在 V₁ 上的投影就是真长。`, { ...clean, [id + 'a']: 1, un: 0 });
+      const pa = ph(A), pb = ph(B), u = U2(S2(pb, pa)), cd = [[-u[1], u[0]], [u[1], -u[0]]], m = Math.abs(cd[0][1]) < 1e-6 ? (cd[0][0] > 0 ? cd[0] : cd[1]) : cd[0][1] < 0 ? cd[0] : cd[1];
+      const ft = axis(id + 'b', [pa, pb], m, 'X₁', ['H', 'V₁']); push(`作新轴 X₁ ∥ ${low(a)}${low(b)}。换面法只用 V、H 两面，W 面收起。`, { noW: 1, [id + 'a']: 0, [id + 'b']: 1, un: 1 });
+      const a1 = A2(ft(pa), m, A[2]), b1 = A2(ft(pb), m, B[2]);
+      for (const [n, p, q, z, v] of [[a, pa, a1, A[2], pv(A)], [b, pb, b1, B[2], pv(B)]]) { mark(id + 'c', 'P', 'ln', [p, q], { thin: 1 }); mark(id + 'c', 'P', 'ln', [ft(p), q], { c: 'b', w: 2.4 }); mark(id + 'c', 'P', 'ln', [[v[0], 0], v], { c: 'b', w: 2.4 }); mark(id + 'c', 'P', 'pt', [q], { txt: low(n) + '₁′' }); }
+      push(`过 ${low(a)}、${low(b)} 作 X₁ 的垂线，把 V 面上的 Z 坐标 ${L1(A[2])}、${L1(B[2])}（蓝线）量过来，得 ${low(a)}₁′、${low(b)}₁′。`, { [id + 'c']: 1, un: 1 });
+      mark(id + 'd', 'P', 'ln', [a1, b1], { c: 'r', w: 3.4, txt: '真长 ' + L1(L) }); push(`连线即真长 ${L2(L)}，它与 X₁ 的夹角就是 α = ${f1(Math.asin(Math.abs(d[2]) / L) * D)}°。`, { [id + 'd']: 1, un: 1 });
+      const m2 = U2(S2(b1, a1)), f0 = axis(id + 'e', [a1, b1], m2, 'X₂', ['V₁', 'H₂']), e = D2(S2(ft(pa), pa), m), p2 = A2(f0(a1), m2, e);
+      mark(id + 'e', 'P', 'ln', [b1, p2], { thin: 1 }); mark(id + 'e', 'P', 'pt', [p2], { txt: `${low(b)}₂(${low(a)}₂)`, c: 'r' });
+      push(`二次换面：作 X₂ ⟂ ${low(a)}₁′${low(b)}₁′，${nm} 成为 H₂ 的垂直线，投影积聚成一点。`, { [id + 'e']: 1, un: 1 });
+    }
+    if (c.z === 'aux3' || c.z === 'dist') {
+      const N = c.n, V = N.map(P), nn = nrm(cross(sub(V[1], V[0]), sub(V[2], V[0]))), nm = N.map(sub1).join(''), area = len(cross(sub(V[1], V[0]), sub(V[2], V[0]))) / 2, dn = c.z === 'dist' ? c.dp : null;
+      if (!G.polys.some(q => q.names.join('') === N.join(''))) { G.polys.push(Object.assign(g.mkPoly(V), { names: N })); const f = st.find(s => s.set.pV) || st[0]; f.set['f:' + N.join('')] = 1; }
+      if (Math.abs(nn[2]) > 1 - 1e-9) { push(dn ? `${nm} 是水平面，点 ${sub1(dn)} 到它的距离等于 Z 坐标差 ${L2(Math.abs(P(dn)[2] - V[0][2]))}。` : `${nm} 是水平面，水平投影就是实形，面积 ${A1(area)}。`, { un: 1 }); return; }
+      const H = V.map(ph); let dir;
+      if (Math.abs(nn[2]) < 1e-9) dir = null;
+      else {
+        const o = [0, 1, 2].sort((i, j) => V[i][2] - V[j][2]), [l, md, t] = o; let Q, w; if (Math.abs(V[t][2] - V[l][2]) < 1e-9) return; const k = (V[md][2] - V[l][2]) / (V[t][2] - V[l][2]); Q = mix(V[l], V[t], k); w = 'e'; if (len(sub(Q, V[md])) < 1e-6) Q = V[t];
+        if (k < 1e-9) Q = V[l]; if (k > 1 - 1e-9) Q = V[t];
+        const on = N[md]; mark(id + 'a', '3', 'ln', [V[md], Q], { c: 'b', w: 3 }); mark(id + 'a', 'P', 'ln', [pv(V[md]), pv(Q)], { c: 'b', w: 2.4 }); mark(id + 'a', 'P', 'ln', [ph(V[md]), ph(Q)], { c: 'b', w: 2.4 }); mark(id + 'a', 'P', 'ln', [pv(Q), ph(Q)], { thin: 1 });
+        mark(id + 'a', '3', 'pt', [Q], { txt: '1', c: 'b' }); mark(id + 'a', 'P', 'pt', [pv(Q)], { txt: '1′', c: 'b' }); mark(id + 'a', 'P', 'pt', [ph(Q)], { txt: '1', c: 'b' });
+        dir = U2(S2(ph(Q), ph(V[md]))); push(`在平面 ${nm} 内取水平线 ${sub1(on)}1（蓝线）：正面投影 ∥ OX，水平投影反映真长方向。`, { ...clean, noW: 1, [id + 'a']: 1, un: 1 });
+      }
+      const u0 = dir ? dir : (w => [w[1], -w[0]])(U2(S2(H[0], H[1])[0] || S2(H[0], H[1])[1] ? S2(H[0], H[1]) : S2(H[0], H[2]))), neg = [-u0[0], -u0[1]];
+      const pn = [...N, ...(dn ? [dn] : [])], P3 = pn.map(P), PH = P3.map(ph), best = [u0, neg].flatMap(m => {
+        const o1 = Math.max(...PH.map(p => D2(p, m))) + gap, Q = PH.map((p, i) => A2(p, m, o1 - D2(p, m) + P3[i][2])), far = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => S2(Q[j], Q[i]))).reduce((a, b) => Math.hypot(...a) > Math.hypot(...b) ? a : b), w = U2(far); if (dn || !dir) return [{ m, s: cost(Q) }];
+        return [[-w[1], w[0]], [w[1], -w[0]]].map(z => { const o2 = Math.max(...Q.map(p => D2(p, z))) + gap; const R = Q.map((p, i) => A2(p, z, o2 - D2(p, z) + o1 - D2(PH[i], m))); return { m, z, s: cost([...Q, ...R, ...[0, 1, 2].map(i => [(R[i][0] + R[(i + 1) % 3][0]) / 2, (R[i][1] + R[(i + 1) % 3][1]) / 2])]) + (D2(z, m) < 0 ? 3 : 0) }; });
+      }).reduce((a, b) => a.s <= b.s ? a : b), m = best.m, ft = axis(id + 'b', PH, m, 'X₁', ['H', 'V₁']), q1 = PH.map((p, i) => A2(ft(p), m, P3[i][2]));
+      push(dir ? `作 X₁ 垂直于这条水平线的水平投影，平面 ${nm} 就垂直于新投影面 V₁。` : `${nm} 是铅垂面，直接作 X₁ ∥ 它的积聚投影。`, { ...clean, noW: 1, [id + 'b']: 1, un: 1 });
+      pn.forEach((n, i) => { mark(id + 'c', 'P', 'ln', [PH[i], q1[i]], { thin: 1 }); mark(id + 'c', 'P', 'ln', [ft(PH[i]), q1[i]], { c: 'b', w: 2.2 }); mark(id + 'c', 'P', 'pt', [q1[i]], { txt: low(n) + '₁′' }); });
+      if (!dir) { mark(id + 'd', 'P', 'pg', q1.slice(0, 3)); push(`量取 Z 坐标得新投影，${N.map(n => low(n) + '₁′').join('')} 就是实形，面积 ${A1(area)}。`, { [id + 'c']: 1, [id + 'd']: 1, un: 1 }); return; }
+      const w = U2([0, 1, 2].flatMap(i => [0, 1, 2].map(j => S2(q1[j], q1[i]))).reduce((a, b) => Math.hypot(...a) > Math.hypot(...b) ? a : b)), pr = q1.slice(0, 3).map(p => D2(p, w)), e0 = q1[pr.indexOf(Math.min(...pr))], e1 = q1[pr.indexOf(Math.max(...pr))];
+      mark(id + 'c', 'P', 'ln', [e0, e1], { c: 'r', w: 3.2 });
+      push(`量取各点 Z 坐标，${N.map(n => low(n) + '₁′').join('、')} 落在一条直线上：平面积聚。它与 X₁ 的夹角 α = ${f1(Math.acos(Math.abs(nn[2])) * D)}°。`, { [id + 'c']: 1, un: 1 });
+      if (dn) {
+        const p = q1[3], ft2 = A2(e0, w, D2(S2(p, e0), w)), ds = Math.abs(dot(nn, sub(P(dn), V[0]))), K = mad(P(dn), nn, -dot(nn, sub(P(dn), V[0]))); mark(id + 'd', 'P', 'ln', [p, ft2], { c: 'r', w: 3.4, txt: L1(ds) }); mark(id + 'd', 'P', 'ra', [ft2, p, e1]); mark(id + 'd', 'P', 'ln', [e0, ft2], { thin: 1 });
+        push(`过 ${low(dn)}₁′ 向积聚直线作垂线，垂线段就是真实距离 ${L2(ds)}。`, { [id + 'd']: 1, un: 1 });
+        mark(id + 'e', '3', 'ln', [P(dn), K], { c: 'r', w: 3.4, txt: L1(ds) }); mark(id + 'e', '3', 'pt', [K], { txt: 'K', c: 'r' }); mark(id + 'e', '3', 'ra', [K, P(dn), len(sub(V[0], K)) > 1 ? V[0] : V[1]]); push(`回到空间看：${sub1(dn)}K ⟂ 平面 ${nm}，K 为垂足。`, { [id + 'e']: 1, noW: 0, un: 0 }); return;
+      }
+      const m2 = best.z; const f0 = axis(id + 'd', q1, m2, 'X₂', ['V₁', 'H₂']), q2 = q1.map((p, i) => A2(f0(p), m2, D2(S2(ft(PH[i]), PH[i]), m)));
+      push(`二次换面：作 X₂ 平行于积聚直线，新投影面 H₂ ∥ 平面 ${nm}。`, { [id + 'd']: 1, un: 1 });
+      q2.forEach((q, i) => { mark(id + 'e', 'P', 'ln', [q1[i], q], { thin: 1 }); mark(id + 'e', 'P', 'pt', [q], { txt: low(N[i]) + '₂', c: 'r' }); }); mark(id + 'e', 'P', 'pg', q2);
+      push(`把水平投影各点到 X₁ 的距离量到 X₂ 外侧，得 △${N.map(n => low(n) + '₂').join('')}，即实形。面积 ${A1(area)}。`, { [id + 'e']: 1, un: 1 });
+    }
+    if (c.z === 'pierce') {
+      const [a, b] = c.l, N = c.n; seg3(a, b); const A = P(a), B = P(b), V = N.map(P), q = g.mkPoly(V), nm = N.map(sub1).join(''), ln = sub1(a) + sub1(b);
+      if (!G.polys.some(p => p.names.join('') === N.join(''))) { G.polys.push(Object.assign(q, { names: N })); st[0].set['f:' + N.join('')] = 1; }
+      const d = sub(B, A), k = dot(q.n, d); if (Math.abs(k) < 1e-9) { push(`${ln} 平行于平面 ${nm}，没有交点。`, { un: 0 }); return; }
+      const t = (q.d - dot(q.n, A)) / k, K = mad(A, d, t); G.vk = 1; vis = true;
+      const vd = [d[0], d[2]], useV = Math.hypot(...vd) > 1e-6;
+      push(`求 ${ln} 与平面 ${nm} 的交点 K。K 既在直线上又在平面上，用辅助平面法找它。`, { ...clean, un: 0 });
+      if (useV) {
+        const nrmP = nrm([-d[2], 0, d[0]]), F = g.plane(nrmP, A), X = []; for (let i = 0; i < 3; i++) { const u = V[i], v = V[(i + 1) % 3], x = g.val(F, u), y = g.val(F, v); if (x * y < 0 || Math.abs(x) < 1e-9) X.push(mix(u, v, Math.abs(x) < 1e-9 ? 0 : x / (x - y))); }
+        const ys = [...V, A, B].map(p => p[1]), y0 = Math.min(...ys) - 6, y1 = Math.max(...ys) + 6, e = nrm(d); quads.push({ k: id + 'a', v: [[A[0], y0, A[2]], [B[0], y0, B[2]], [B[0], y1, B[2]], [A[0], y1, A[2]]], txt: 'P' });
+        const va = pv(A), vb = pv(B); mark(id + 'b', 'P', 'ln', [va, vb], { c: 'b', w: 3, txt: 'Pᵥ', f: .06 });
+        if (X.length >= 2) {
+          const [M0, N0] = X; mark(id + 'a', '3', 'ln', [M0, N0], { c: 'b', w: 3 }); mark(id + 'a', '3', 'pt', [M0], { txt: '1', c: 'b' }); mark(id + 'a', '3', 'pt', [N0], { txt: '2', c: 'b' });
+          push(`包含 ${ln} 作正垂面 P，它与平面 ${nm} 交于直线 12（蓝线）。`, { [id + 'a']: 1, un: 0 });
+          for (const [x, i] of [[M0, 1], [N0, 2]]) { mark(id + 'b', 'P', 'pt', [pv(x)], { txt: i + '′', c: 'b' }); mark(id + 'c', 'P', 'ln', [pv(x), ph(x)], { thin: 1 }); mark(id + 'c', 'P', 'pt', [ph(x)], { txt: '' + i, c: 'b' }); }
+          push(`作图：Pᵥ 与 ${low(a)}′${low(b)}′ 重合，直接得 1′、2′。`, { [id + 'b']: 1, [id + 'a']: 0, un: 1 });
+          mark(id + 'c', 'P', 'ln', [ph(M0), ph(N0)], { c: 'b', w: 2.6 }); push('按长对正求出水平投影 1、2 并连线。', { [id + 'c']: 1, un: 1 });
+        } else push(`直线的延长线与平面相交在三角形 ${nm} 之外。`, { un: 1 });
+        mark(id + 'd', 'P', 'pt', [ph(K)], { txt: 'k', c: 'r' }); mark(id + 'd', 'P', 'pt', [pv(K)], { txt: 'k′', c: 'r' }); mark(id + 'd', 'P', 'ln', [ph(K), pv(K)], { thin: 1, c: 'r' });
+        push(`12 与 ${low(a)}${low(b)} 相交于 k，再由 k 向上求得 k′。K(${K.map(L1).join(', ')})。${t < 0 || t > 1 ? '注意：K 在线段的延长线上。' : g.inPoly(q, K) ? '' : '注意：K 在三角形之外，是与平面扩展部分的交点。'}`, { [id + 'd']: 1, un: 1 });
+      }
+      push('判别可见性：以 k、k′ 为界，被平面挡住的一段画成虚线。', { vis: 1, un: 1 });
+      mark(id + 'e', '3', 'pt', [K], { txt: 'K', c: 'r' }); push('回到空间核对：直线在 K 点穿过平面。', { [id + 'e']: 1, un: 0 });
+    }
+    if (c.z === 'pp') {
+      const qs = [c.a, c.b].map(N => { let q = G.polys.find(p => p.names.join('') === N.join('')); if (!q) { q = Object.assign(g.mkPoly(N.map(P)), { names: N }); G.polys.push(q); st[0].set['f:' + N.join('')] = 1; } return q; });
+      const hit = []; for (const [p, q] of [[qs[0], qs[1]], [qs[1], qs[0]]]) p.v.forEach((u, i) => { const w = p.v[(i + 1) % p.v.length], x = dot(q.n, u) - q.d, y = dot(q.n, w) - q.d; if (x * y < 0) { const k = mix(u, w, x / (x - y)); if (g.inPoly(q, k)) hit.push([k, sub1(p.names[i]) + sub1(p.names[(i + 1) % p.v.length]), q.names.map(sub1).join('')]); } });
+      if (hit.length < 2) { push('两个平面图形在有限范围内没有相交。', { un: 0 }); return; }
+      const [m, n] = hit; push(`两平面的交线由两个公共点确定：${m[1]} 与 ${m[2]} 的交点 M，${n[1]} 与 ${n[2]} 的交点 N。`, { ...clean, [id + 'a']: 1, un: 0 });
+      for (const [x, l] of [[m, 'M'], [n, 'N']]) { mark(id + 'a', '3', 'pt', [x[0]], { txt: l, c: 'r' }); mark(id + 'b', 'P', 'pt', [ph(x[0])], { txt: l.toLowerCase(), c: 'r' }); mark(id + 'b', 'P', 'pt', [pv(x[0])], { txt: l.toLowerCase() + '′', c: 'r' }); mark(id + 'b', 'P', 'ln', [ph(x[0]), pv(x[0])], { thin: 1 }); }
+      mark(id + 'c', '3', 'ln', [m[0], n[0]], { c: 'r', w: 3.4 }); push('连接 M、N，即两平面的交线。', { [id + 'c']: 1, un: 0 }); mark(id + 'd', 'P', 'ln', [ph(m[0]), ph(n[0])], { c: 'r', w: 3.2 }); mark(id + 'd', 'P', 'ln', [pv(m[0]), pv(n[0])], { c: 'r', w: 3.2 });
+      push('在投影图上分别求 m、n 与 m′、n′ 并连线。', { [id + 'b']: 1, [id + 'd']: 1, un: 1 }); vis = true; push('以交线投影为界判别可见性，被遮挡的部分画虚线。', { vis: 1, un: 1 });
+    }
+  }
+  const pp = pap.map(p => [p[0], p[1], 0]); G.paper = g.boxOf([[-E[1], -E[1], 0], [E[0], E[2], 0], ...pp]); G.paper2 = g.boxOf([[0, -E[1], 0], [E[0], E[2], 0], ...pp]);
+  if (st.some(s => s.set.noW)) G.paper = g.boxOf([[-E[1], -E[1], 0], [E[0], E[2], 0]]);
+}
+return { build, low, sub1, f1 };
+})();
+if (typeof module !== 'undefined') module.exports = Script;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), g = Geo, { mix, mad, dot, sub, add, mul, cross, nrm, len } = g, low = Script.low, sub1 = Script.sub1;
+const cb = $('cb'), cg = $('cg'), ct = $('ct'), B = cb.getContext('2d'), T = ct.getContext('2d');
+const RED = '#d92b16', BLU = '#1746d1', INK = '#12151d', PAL = [[.969, .741, .235], [.98, .86, .56], [.91, .30, .2]];
+const VIEWS = { V: [0, 1, 0], H: [0, 0, 1], W: [1, 0, 0] }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const AZ = 36, EL = 24, cam = { az: AZ, el: EL, z: 1, px: 0, py: 0 };
+let G = null, cur = 0, S = {}, un = 0, tw = null, ov = null, split2 = false, xray = false, playing = 0, hits = [], W = 0, H = 0, dpr = 1, raf = 0, views = null, cache = {}, hist = [], good = '';
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, sm = (x, a, b) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+
+// ---------- WebGL ----------
+const gl = cg.getContext('webgl', { alpha: true, antialias: true, preserveDrawingBuffer: true }); let pr = null, U = {}, dyn = null;
+function initGL() {
+  if (!gl) return; const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n;attribute float c;uniform vec3 r,u,d,o,mv;uniform vec4 s;varying vec3 N;varying float C;void main(){vec3 q=p+mv-o;gl_Position=vec4(dot(q,r)*s.x+s.z,dot(q,u)*s.y+s.w,-dot(q,d)*.0016,1.);N=vec3(dot(n,r),dot(n,u),dot(n,d));C=c;}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 N;varying float C;uniform vec3 a0,a1,a2;uniform vec4 f;uniform float al;void main(){if(f.a>0.){gl_FragColor=vec4(f.rgb*f.a,f.a);return;}vec3 n=normalize(N);vec3 k=C>1.5?a2:C>.5?a1:a0;float l=.7+.34*max(0.,dot(n,normalize(vec3(-.5,.75,.5))))+.1*max(0.,n.z)-.1*max(0.,dot(n,normalize(vec3(.9,-.3,.1))));gl_FragColor=vec4(min(k*l,1.)*al,al);}'));
+  gl.linkProgram(pr); gl.useProgram(pr); for (const k of ['r', 'u', 'd', 'o', 'mv', 's', 'a0', 'a1', 'a2', 'f', 'al']) U[k] = gl.getUniformLocation(pr, k);
+  PAL.forEach((c, i) => gl.uniform3fv(U['a' + i], c)); dyn = gl.createBuffer(); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+}
+initGL();
+function upload(m) { if (!gl) return null; const d = new Float32Array(m.n * 7); for (let i = 0; i < m.n; i++) { d.set(m.pos.subarray(i * 3, i * 3 + 3), i * 7); d.set(m.nor.subarray(i * 3, i * 3 + 3), i * 7 + 3); d[i * 7 + 6] = m.col[i]; } const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); return { b, n: m.n }; }
+function bind(b) { gl.bindBuffer(gl.ARRAY_BUFFER, b); [['p', 3, 0], ['n', 3, 12], ['c', 1, 24]].forEach(([k, n, o]) => { const l = gl.getAttribLocation(pr, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 28, o); }); }
+const tag = (k, P) => P.kind === 'half' ? 2 : k % 2, memo = (k, f) => k in cache ? cache[k] : cache[k] = f();
+const meshOf = k => memo('m' + k, () => upload(g.mesh(G.stages[k].S, tag, dragging ? 12 : 22)));
+const ghostOf = k => memo('g' + k, () => { const c = G.stages[k].c, pv = G.stages[k - 1].S; const p = c.z === 'cut' ? { kind: 'half', fs: [g.plane(mul(c.F.n, -1), c.p0)] } : c.p; return upload(g.mesh(g.mk([...pv.ops, { o: '*', p }], pv), c.z === 'cut' ? tag : (j, P, i) => 1, 14)); });
+const toolOf = k => memo('t' + k, () => { const S = g.mk([{ o: '+', p: G.stages[k].c.p }]); return { m: upload(g.mesh(S, () => 1, 12)), S, e: g.edges(S, 60) }; });
+
+// ---------- 场景缓存 ----------
+const curves = k => memo('c' + k, () => { const e = g.edges(G.stages[k].S, dragging ? 72 : 120); for (const c of e) if (c.x) { const o = G.stages[k].S.ops[c.k]; c.ck = o.p.kind === 'half' ? 'cx' + G.cmds.indexOf(G.stages.find(s => s.c.F && s.c.F === o.p.fs[0])?.c) : 'sw' + c.k; } return e; });
+const wire = () => memo('w', () => [...G.segs.map(s => ({ p: s.n.map(G.P), ln: 1, key: 's:' + s.n.join(''), w: 2.4 })), ...G.polys.flatMap(q => q.v.map((v, i) => ({ p: [v, q.v[(i + 1) % q.v.length]], ln: 1, key: 'f:' + q.names.join(''), w: 2 })))]);
+const keeps = () => G.cmds.filter(c => c.z === 'cut' && c.kp).flatMap(c => c.curves.map(q => Object.assign(q, { x: 1, ck: 'cx' + c.key })));
+function projections() {
+  if (views) return views; views = {}; const e = G.S ? curves(G.stages.length - 1) : [];
+  for (const v in VIEWS) views[v] = g.split([...e, ...(G.S ? g.silh(G.S, VIEWS[v], 120) : []), ...keeps(), ...wire()], { S: G.S, polys: G.polys, size: G.size }, VIEWS[v]).filter(o => { let d = 0; const a = flat(v, o.p[0]); for (const p of o.p) { const b = flat(v, p); d = Math.max(d, Math.hypot(a[0] - b[0], a[1] - b[1])); } return d > G.size * 1e-3; });
+  return views;
+}
+const flat = (v, p) => v === 'V' ? [p[0], p[2]] : v === 'H' ? [p[0], p[1]] : [p[1], p[2]];
+
+// ---------- 相机 ----------
+function makeCam(vp, u, nw) {
+  const e1 = ease(cl(u / .62)), e2 = ease(cl((u - .3) / .7)), rad = Math.PI / 180, az = cam.az * (1 - e2) * rad, el = cam.el * (1 - e2) * rad, E = G.ext, P = G.paper.map((q, i) => mix(q, G.paper2[i], nw));
+  const d = [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], r = [-Math.cos(az), Math.sin(az), 0], up = cross(d, r);
+  const top = vp.pad[0], bot = vp.pad[1], w = vp.w - 28, h = vp.h - top - bot;
+  const a0 = AZ * rad, l0 = EL * rad, bw = E[0] * Math.cos(a0) + E[1] * Math.sin(a0), bh = E[2] * Math.cos(l0) + (E[0] * Math.sin(a0) + E[1] * Math.cos(a0)) * Math.sin(l0);
+  const s3 = Math.min(w / (bw * 1.1), h / (bh * 1.1)), pw = P[1][0] - P[0][0], ph = P[1][1] - P[0][1], px = Object.keys(G.pts).length ? 34 : 24, sp = Math.min((w - 2 * px) / pw, (h - 44) / ph);
+  const s = (s3 + (sp - s3) * e2) * (1 - .4 * Math.sin(Math.PI * cl(u))) * cam.z, c = mix(mul(E, .5), [(P[0][0] + P[1][0]) / 2, 0, (P[0][1] + P[1][1]) / 2], e2);
+  const cx = vp.x + vp.w / 2 + cam.px, cy = vp.y + top + h / 2 + cam.py, ph1 = e1 * Math.PI / 2, co = Math.cos(ph1), si = Math.sin(ph1);
+  const to = p => { const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2]; return [cx + (x * r[0] + y * r[1] + z * r[2]) * s, cy - (x * up[0] + y * up[1] + z * up[2]) * s]; };
+  const fold = (v, a, b) => v === 'V' ? [a, 0, b] : v === 'H' ? [a, b * co, -b * si] : [-a * si, a * co, b];
+  return { d, r, up, s, c, cx, cy, to, fold, on: (v, p) => { const q = flat(v, p); return to(fold(v, q[0], q[1])); }, at: (v, a, b) => to(fold(v, a, b)), pap: q => to([q[0], 0, q[1]]), e1, e2, u, vp, px };
+}
+
+// ---------- 画笔 ----------
+function path(c, ps) { c.beginPath(); ps.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); }
+function line(c, ps, w, col, dash, a = 1) {
+  if (a <= 0) return; if (c === B) sample2(ps, a); c.globalAlpha = a; c.lineWidth = w; c.strokeStyle = col; c.lineJoin = c.lineCap = 'round';
+  if (dash) { c.lineCap = 'butt'; c.setLineDash([6, 4]); let [p, q] = [ps[0], ps[ps.length - 1]]; if (ps.length === 2) { if (p[0] > q[0] + .5 || Math.abs(p[0] - q[0]) <= .5 && p[1] > q[1]) { ps = [q, p]; p = ps[0]; } const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; const e = ps[1]; c.lineDashOffset = ((e[0] - p[0]) * p[0] + (e[1] - p[1]) * p[1]) / l % 10; } }
+  path(c, ps); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0; c.globalAlpha = 1;
+}
+function poly(c, ps, col, a = 1) { if (a <= 0) return; c.globalAlpha = a; c.fillStyle = col; path(c, ps); c.closePath(); c.fill(); c.globalAlpha = 1; }
+function text(c, s, x, y, col, a = 1, sz = 15, halo = '#fff') { if (a <= 0) return; c.globalAlpha = a; c.font = `italic ${sz}px "Times New Roman",Times,"Songti SC",serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; if (halo) { c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = halo; c.strokeText(s, x, y); } c.fillStyle = col; c.fillText(s, x, y); c.globalAlpha = 1; }
+function dot2(c, p, r, col, a = 1) { if (a <= 0) return; c.globalAlpha = a; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke(); c.globalAlpha = 1; }
+const part = (ps, t) => { if (t >= 1) return ps; let L = 0; const l = []; for (let i = 1; i < ps.length; i++) { const d = Math.hypot(...ps[i].map((v, k) => v - ps[i - 1][k])); l.push(d); L += d; } let m = L * t; const r = [ps[0]]; for (let i = 0; i < l.length; i++) { if (m <= l[i]) { const k = l[i] ? m / l[i] : 0; r.push(ps[i].map((v, j) => ps[i + 1] ? v + (ps[i + 1][j] - v) * k : v)); break; } r.push(ps[i + 1]); m -= l[i]; } return r; };
+// 标注避让：先排队，画完线再选不压线的位置
+let obs = [], que = [];
+const sample2 = (ps, a) => { if (a < .3) return; for (let i = 1; i < ps.length; i++) { const p = ps[i - 1], q = ps[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)); for (let j = 0; j <= n; j++) obs.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); } };
+const tag2 = (s, p, dir, col, a, sz = 16, alts) => { if (a > 0) que.push({ s, p, dir, col, a, sz, alts }); };
+function flush(smart) {
+  B.font = 'italic 16px "Times New Roman",serif';
+  for (const q of que) {
+    const w = B.measureText(q.s).width * q.sz / 16 / 2 + 1, h = q.sz * .42, a0 = Math.atan2(q.dir[1], q.dir[0]); let best = null;
+    for (const [ai, q0] of (smart && q.alts || [q.p]).entries()) for (const k of smart ? [0, 1, -1, 2, -2, 3, -3, 4, 5, -5, 6, -6, 7, -7, 8] : [0]) for (const gap of smart ? [7, 15] : [8]) { const a = a0 + k * Math.PI / 8, c = Math.cos(a), n = Math.sin(a), t = gap + Math.min(Math.abs(c) > 1e-3 ? w / Math.abs(c) : 1e9, Math.abs(n) > 1e-3 ? h / Math.abs(n) : 1e9), x = q0[0] + c * t, y = q0[1] + n * t; let m = ai * .3 + (q.alts && Math.abs(k) % 8 ? 1 : 0) + Math.abs(k) * (q.alts ? .1 : .55) + (gap > 8 ? 1.6 : 0); if (smart) for (const o of obs) if (Math.abs(o[0] - x) < w + 1 && Math.abs(o[1] - y) < h + 2) m += o[2] || 1; if (!best || m < best[0]) best = [m, x, y]; }
+    text(B, q.s, best[1], best[2], q.col, q.a, q.sz); for (let i = -2; i <= 2; i++) for (const j of [-.6, .6]) obs.push([best[1] + i * w / 2, best[2] + j * h, 3]);
+  }
+  que = [];
+}
+const away = (p, c, d = 15) => { let x = p[0] - c[0], y = p[1] - c[1]; const l = Math.hypot(x, y); if (l < 2) { x = -.7; y = -.7; } else { x /= l; y /= l; } return [p[0] + x * d, p[1] + y * d]; };
+const cen = ps => ps.length ? [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length] : [0, 0];
+
+// ---------- 主绘制 ----------
+function resize() { const r = $('stage').getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(devicePixelRatio || 1, 2.5); for (const c of [cb, cg, ct]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } wake(); }
+function wake() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0; let more = false;
+  if (tw) { const k = cl((now - tw.t0) / tw.d); for (const q in tw.b) { const a = tw.a[q] || 0, b = tw.b[q], own = q[0] === 's' && q[1] === 'w' ? k : ease(cl(q === 'un' ? k : k * 1.25)); S[q] = q === 'stage' ? b : a + (b - a) * own; } un = tw.u0 + (tw.u1 - tw.u0) * (tw.lin ? k : cl(k)); if (k >= 1) tw = null; else more = true; }
+  if (G) render(); if (playing && !tw && now > playing) { if (cur < G.steps.length - 1) go(cur + 1); else setPlay(false); } if (more || playing) wake();
+}
+function render() {
+  B.setTransform(dpr, 0, 0, dpr, 0, 0); T.setTransform(dpr, 0, 0, dpr, 0, 0); B.clearRect(0, 0, W, H); T.clearRect(0, 0, W, H); hits = [];
+  if (gl) { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+  const hd = 44, ft = 62;
+  if (split2) {
+    const wide = W > H * 1.15, a = wide ? { x: 0, y: 0, w: W / 2, h: H, pad: [hd, ft] } : { x: 0, y: 0, w: W, h: H * .47, pad: [hd, 4] }, b = wide ? { x: W / 2, y: 0, w: W / 2, h: H, pad: [hd, ft] } : { x: 0, y: H * .47, w: W, h: H * .53, pad: [4, ft] };
+    paint(a, 0); paint(b, 1); B.fillStyle = '#ffffff40'; wide ? B.fillRect(W / 2, 50, 1, H - 120) : B.fillRect(16, H * .47, W - 32, 1); cg.style.opacity = 1;
+  } else { paint({ x: 0, y: 0, w: W, h: H, pad: [hd, ft] }, un); }
+}
+function paint(vp, u) {
+  obs = []; que = []; const nw = (S.noW || 0) * sm(u, .8, 1), C = makeCam(vp, u, nw), E = G.ext, e2 = C.e2, sp = 1 - sm(u, .12, .6), pap = sm(u, .9, 1), n = $c => $c, st = S;
+  // 图纸
+  const [P0, P1] = G.paper.map((q, i) => mix(q, G.paper2[i], nw)); if (pap > 0) { const a = C.pap([P1[0], P1[1]]), b = C.pap([P0[0], P0[1]]), k = C.px * cam.z, l = 22 * cam.z; poly(B, [[a[0] - k, a[1] - l], [b[0] + k, a[1] - l], [b[0] + k, b[1] + l], [a[0] - k, b[1] + l]], '#fff', pap); }
+  const sheets = { V: [E[0], E[2], '#ffffff'], H: [E[0], E[1], '#e9edf7'], W: [E[1], E[2], '#dbe2f2'] };
+  for (const v of ['V', 'H', 'W']) {
+    const [a, b, col] = sheets[v], back = u < .1 && dot(C.d, VIEWS[v]) < 0, al = (back ? .16 : 1) * (v === 'W' ? 1 - nw : 1), q = [[0, 0], [a, 0], [a, b], [0, b]].map(p => C.at(v, ...p));
+    poly(B, q, '#fff', al); if (al <= 0) continue; if (!back) poly(B, q, col, 1 - u);
+    B.globalAlpha = al * .5; B.lineWidth = .6; B.strokeStyle = '#a9bbea'; B.beginPath(); for (let x = 10; x < a; x += 10) { B.moveTo(...C.at(v, x, 0)); B.lineTo(...C.at(v, x, b)); } for (let y = 10; y < b; y += 10) { B.moveTo(...C.at(v, 0, y)); B.lineTo(...C.at(v, a, y)); } B.stroke(); B.globalAlpha = 1;
+    if (!back) { const t = C.at(v, a - 5, b - 5); text(B, v, ...t, '#8fa3dd', al, 18, null); obs.push([...t, 4], [t[0] - 5, t[1], 3], [t[0] + 5, t[1], 3]); }
+  }
+  const O = C.to([0, 0, 0]), ax = [[C.at('V', E[0] + 6, 0), 'X', E[0]], [C.at('V', 0, E[2] + 5), 'Z'], [C.at('H', 0, E[1] + 5), u > .05 ? 'Yh' : 'Y'], ...(u > .05 ? [[C.at('W', E[1] + 6, 0), 'Yw']] : [])];
+  const axl = [[C.at('V', E[0], 0)], [C.at('V', 0, E[2])], [C.at('H', 0, E[1])], [C.at('W', E[1], 0)]]; axl.forEach(([p], i) => line(B, [O, p], 1.4, INK, 0, i ? 1 - nw : 1));
+  for (const [p, s] of ax) { if (nw && s !== 'X') { if (nw > .5) continue; } const k = pap > .5 ? INK : '#fff'; text(B, s[0], p[0], p[1], k, 1, 16, null); if (s[1]) text(B, s[1].toUpperCase(), p[0] + 9, p[1] + 5, k, 1, 11, null); }
+  // 落在投影面上的投影
+  const V = projections(), step = G.steps[cur], hot = st.hot || 0, vis = !G.vis || (st.vis || 0) > .5;
+  for (const v in VIEWS) {
+    const s = st['p' + v] || 0, va = v === 'W' ? 1 - nw : 1; if (s <= 0 || va <= 0) continue; const land = s >= .999 || u > .1 && split2 && s > .5 || u >= .999, dn = VIEWS[v], ax = dn.indexOf(1), k = land ? 1 : ease(cl(s / .75)), c = land ? B : T, a = land ? va : sm(s, 0, .15);
+    const map = land ? p => C.on(v, p) : p => { const q = [...p]; q[ax] *= 1 - k; return C.to(q); };
+    for (const q of G.polys) if (st['f:' + q.names.join('')]) poly(c, q.v.map(map), '#f7bd3c', .3 * a * st['f:' + q.names.join('')]);
+    if (land && G.S) for (const q of centers(v)) { c.setLineDash([12, 3, 2, 3]); c.lineWidth = .9; c.strokeStyle = '#5b6fb0'; path(c, q.map(map)); c.stroke(); c.setLineDash([]); }
+    for (const [hid, rd] of [[1, 0], [0, 0], [1, 1], [0, 1]]) for (const o of V[v]) if (o.h == hid && !!o.c.x == rd) {
+      const c0 = o.c, a1 = c0.key ? st[c0.key] || 0 : 1; if (a1 <= 0) continue; const dash = hid && (vis || !c0.key), red = c0.x;
+      line(c, o.p.map(map), dash ? red && hot ? 2 : 1.3 : red ? 2.2 + hot : c0.key ? 2.2 : 2, red ? RED : INK, dash, a * a1);
+    }
+    // 投射线与投影点
+    const nm = Object.values(G.pts).filter(p => st['p:' + p.n] > 0), few = nm.length <= 9, fl = land ? sp : 1;
+    if (fl > 0 && u < .5) { const src = nm.length ? (few ? nm.map(p => p.p) : []) : G.S ? feet(v) : []; for (const p of src) { const q = [...p]; q[ax] = p[ax] * (1 - (land ? 1 : k)); line(T, [C.to(p), C.to(q)], .9, v === 'V' ? '#1746d1' : v === 'H' ? '#d92b16' : '#8a5b00', 0, fl * (land ? .38 : .8)); } }
+    if (land && nm.length) {
+      const pr = nm.map(p => ({ p, q: C.on(v, p.p) })), mid = cen(pr.map(x => x.q)), grp = []; for (const x of pr) { const m = grp.find(z => Math.hypot(z[0].q[0] - x.q[0], z[0].q[1] - x.q[1]) < 2); m ? m.push(x) : grp.push([x]); }
+      const suf = v === 'V' ? '′' : v === 'W' ? '″' : '';
+      for (const z of grp) { z.sort((a, b) => dot(b.p.p, dn) - dot(a.p.p, dn)); const f = z[0]; dot2(B, f.q, 3.4, INK, va); const t = low(f.p.n) + suf + (z.length > 1 ? '(' + z.slice(1).map(x => low(x.p.n) + suf).join(',') + ')' : ''); obs.push([...f.q, 2]); { let d = sub([...f.q, 0], [...mid, 0]); if (len(d) < 3) d = [-1, -1]; tag2(t, f.q, d, INK, va); } if (u >= .98) for (const x of z) if (x.p.ids) hits.push({ v, n: x.p.n, x: x.q[0], y: x.q[1], s: C.s }); }
+    }
+  }
+  // 投影连线
+  const lk = (st.link || 0) * pap; if (lk > 0) links(C, lk);
+  // 讲解高亮
+  for (const h of step?.hl || []) { const ns = (h.match(/[A-Z][0-9]*'?/g) || []).filter(n => G.pts[n]); if (!ns.length) continue; const ps = ns.map(n => G.pts[n].p), dr = (c, m, a) => { const q = ps.map(m); if (q.length === 1) { c.globalAlpha = a; c.lineWidth = 2.5; c.strokeStyle = BLU; c.beginPath(); c.arc(...q[0], 9, 0, 7); c.stroke(); c.globalAlpha = 1; } else if (q.length === 2) line(c, q, 4.5, BLU, 0, a); else { poly(c, q, BLU, .28 * a); line(c, [...q, q[0]], 3, BLU, 0, a); } }; for (const v in VIEWS) if (st['p' + v] >= .999) dr(B, p => C.on(v, p), 1); if (sp > 0) dr(T, C.to, sp); }
+  // 作图标记
+  for (const m of G.marks) { const k = st[m.k] || 0; if (k <= 0) continue; if (m.sp === 'P') { if (pap > 0) mark(B, m, C.pap, k, pap, C); } else if (sp > 0) mark(T, m, C.to, k, sp, C); }
+  flush(pap >= 1); if (!split2) cg.style.opacity = sp; if (sp <= 0) return;
+  space(C, vp, sp);
+}
+const centers = v => memo('ax' + v, () => { // 轴线、对称中心线（细点画线）
+  const d = VIEWS[v], out = [], seen = new Set(), box = projections()[v].flatMap(o => o.p), [lo, hi] = g.boxOf(box), put = (a, b) => { const k = [...a, ...b].map(x => x.toFixed(1)).join(); if (!seen.has(k)) { seen.add(k); out.push([a, b]); } };
+  const cr = (c, r) => { for (const e of Object.values(VIEWS)) if (Math.abs(dot(e, d)) < .5) put(mad(c, e, -r - 4), mad(c, e, r + 4)); };
+  for (const { p } of G.S.ops) { if (p.kind === 'ball' && p.half) { for (const e of Object.values(VIEWS)) if (Math.abs(dot(e, d)) < .5) put(mad(p.c, e, e[2] ? -4 : -p.r - 4), mad(p.c, e, p.r + 4)); continue; } if (p.kind === 'ball') cr(p.c, p.r); if (p.kind !== 'cyl' && p.kind !== 'cone') continue; const t = Math.abs(dot(p.a, d)); if (t > .999) cr(p.c, Math.max(p.r0, p.r1)); else { let a = -INFTY, b = INFTY; for (let i = 0; i < 3; i++) if (Math.abs(p.a[i]) > 1e-6) { const x = (lo[i] - p.c[i]) / p.a[i], y = (hi[i] - p.c[i]) / p.a[i]; a = Math.max(a, Math.min(x, y)); b = Math.min(b, Math.max(x, y)); } put(mad(p.c, p.a, Math.max(a, 0) - 4), mad(p.c, p.a, Math.min(b, p.H) + 4)); } }
+  return out; });
+const INFTY = 1e9;
+const feet = v => memo('ft' + v, () => { const S0 = G.S, out = []; const vs = new Map(); for (const c of curves(G.stages.length - 1)) if (c.ln) for (const p of c.p) vs.set(p.map(x => x.toFixed(1)).join(), p); for (const p of vs.values()) out.push(p); if (out.length < 4 || out.length > 14) { out.length = 0; const [l, h] = [S0.box[0], S0.box[1]], m = S0.mid; out.push([l[0], m[1], l[2]], [h[0], m[1], l[2]], [m[0], l[1], l[2]], [m[0], h[1], l[2]], [m[0], m[1], h[2]]); } return out; });
+function links(C, a) {
+  const nm = Object.values(G.pts).filter(p => S['p:' + p.n] > 0), col = '#5b6fb0', L = q => line(B, part(q, a).map(C.pap), .9, col, 0, .95); let ps = nm.length && nm.length <= 4 ? nm.map(p => p.p) : null; const E = G.ext;
+  line(B, [[0, 0], [-E[1], -E[1]]].map(C.pap), .9, col, 0, a);
+  if (ps) for (const p of ps) { L([[p[0], p[2]], [p[0], -p[1]]]); L([[p[0], p[2]], [-p[1], p[2]]]); L([[p[0], -p[1]], [-p[1], -p[1]], [-p[1], p[2]]]); }
+  else { const [l, h] = memo('bx', () => { const q = Object.entries(projections()).flatMap(([v, o]) => o.flatMap(x => x.p)); return g.boxOf(q); }); for (const x of [l[0], h[0]]) L([[x, l[2]], [x, -l[1]]]); for (const z of [l[2], h[2]]) L([[l[0], z], [-l[1], z]]); for (const y of [l[1], h[1]]) L([[l[0], -y], [-y, -y], [-y, l[2]]]); }
+}
+function mark(c, m, to, k, a, C) {
+  const col = m.c === 'r' ? RED : m.c === 'b' ? BLU : m.thin ? '#5b6fb0' : INK, p = m.a.map(to);
+  if (m.ty === 'ln') { const q = part(p, k); line(c, q, m.thin ? .9 : m.w || 1.6, col, m.dash, a); if (m.txt && k > .6) { const e = p[1], s = p[0], dx = e[0] - s[0], dy = e[1] - s[1], l = Math.hypot(dx, dy) || 1, al = (k - .6) / .4 * a; if (m.sides) { tag2(m.txt, e, [dx, dy], INK, al, 15); const sg = C.pap(m.m)[0] - C.pap([0, 0])[0], sy = C.pap(m.m)[1] - C.pap([0, 0])[1], L = Math.hypot(sg, sy), ux = sg / L, uy = sy / L, o = [s[0] + dx / l * 10, s[1] + dy / l * 10]; text(c, m.sides[0], o[0] - ux * 11, o[1] - uy * 11, '#5b6fb0', al, 13); text(c, m.sides[1], o[0] + ux * 11, o[1] + uy * 11, '#5b6fb0', al, 13); for (const z of [1, -1]) obs.push([o[0] + ux * 11 * z, o[1] + uy * 11 * z, 6]); } else { let nx = -dy / l, ny = dx / l; if (ny > 0 || Math.abs(ny) < .01 && nx < 0) { nx = -nx; ny = -ny; } const f = m.f ?? .5, o = [s[0] + (e[0] - s[0]) * f, s[1] + (e[1] - s[1]) * f]; if (c === B) tag2(m.txt, o, [nx, ny], col, al, 15, m.f === undefined ? [.5, .38, .62, .26, .74].map(f => [s[0] + (e[0] - s[0]) * f, s[1] + (e[1] - s[1]) * f]) : 0); else text(c, m.txt, o[0] + nx * (14 + Math.abs(nx) * m.txt.length * 2.6), o[1] + ny * 14, col, al, 15); } } }
+  if (m.ty === 'pt') { dot2(c, p[0], 3.6, col, a * k); const s = C.vp, o = m.txt.length; const mt = memo('mk' + m.k + m.sp, () => { const q = G.marks.filter(x => x.k === m.k && x.sp === m.sp && x.ty === 'pt').map(x => x.a[0]); return q.length > 1 ? mul(q.reduce((u, w) => u.map((z, i) => z + w[i]), q[0].map(() => 0)).concat(0).slice(0, 3), 1 / q.length).slice(0, q[0].length) : 0; }); const mq = mt ? to(mt) : null, dr = mq && Math.hypot(p[0][0] - mq[0], p[0][1] - mq[1]) > 3 ? [p[0][0] - mq[0], p[0][1] - mq[1]] : [.7, .7]; if (c === B) { obs.push([...p[0], 2]); tag2(m.txt, p[0], dr, col, a * k); } else { const l = away(p[0], [p[0][0] - dr[0], p[0][1] - dr[1]], 12 + o * 2.4); text(c, m.txt, l[0], l[1], col, a * k, 16); } }
+  if (m.ty === 'pg') { poly(c, p, m.sp === 'P' ? RED : BLU, .16 * a * k); if (m.sp === 'P') line(c, part([...p, p[0]], k), 3, RED, 0, a); }
+  if (m.ty === 'ra') { const [o, x, y] = p, f = q => { const l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [(q[0] - o[0]) / l * 9, (q[1] - o[1]) / l * 9]; }, i = f(x), j = f(y); line(c, [[o[0] + i[0], o[1] + i[1]], [o[0] + i[0] + j[0], o[1] + i[1] + j[1]], [o[0] + j[0], o[1] + j[1]]], 1.1, INK, 0, a * k); }
+  if (m.ty === 'arc') { const [o, x, y] = p, s = Math.atan2(x[1] - o[1], x[0] - o[0]); let e = Math.atan2(y[1] - o[1], y[0] - o[0]) - s; e = Math.atan2(Math.sin(e), Math.cos(e)); const R = 26; line(c, Array.from({ length: 13 }, (_, i) => [o[0] + R * Math.cos(s + e * i / 12), o[1] + R * Math.sin(s + e * i / 12)]), 1.4, RED, 0, a * k); text(c, m.txt, o[0] + (R + 11) * Math.cos(s + e / 2), o[1] + (R + 11) * Math.sin(s + e / 2), RED, a * k, 16); }
+}
+function sweepLv(k) { // 辅助平面方向与范围
+  return memo('sv' + k, () => { const c = G.stages[k].c, pv = G.stages[k - 1].S, xs = curves(k).filter(e => e.x && e.k === k); let d = null; const o = pv.ops[0].p, q = c.p, vert = p => p.kind === 'ball' || p.kind === 'cone' && Math.abs(p.a[2]) > .99; if (o.a && q.a && o.kind === 'cyl' && q.kind === 'cyl') { const u = cross(o.a, q.a); if (len(u) > 1e-6) d = nrm(u); } if (!d) d = [0, 0, 1]; const l = xs.flatMap(e => e.p.map(p => dot(p, d))), lo = Math.min(...l), hi = Math.max(...l); return hi - lo < 1e-3 ? { d, lo, hi, xs, flat: 1 } : { d, lo, hi, xs }; });
+}
+function space(C, vp, sp) {
+  const st = S, E = G.ext, k = st.stage ?? -1, sg = G.stages[k], q3 = [], O = { S: sg?.S || null, polys: G.polys.filter(q => st['f:' + q.names.join('')] > .5), size: G.size };
+  const sweeps = G.stages.map((s, i) => i).filter(i => i && i <= k && G.stages[i].c.z !== 'cut' && G.stages[i].c.op !== '-' && !G.stages[i].c.still && st['sw' + i] > 0 && st['sw' + i] < 1), extra = [];
+  const quad = (F, col, al) => { const b0 = G.S.box, [e1, e2] = g.frame(F.n), c = mad(G.S.mid, F.n, F.d - dot(F.n, G.S.mid)); const R = (e) => { let m = 0; for (let i = 0; i < 8; i++) m = Math.max(m, Math.abs(dot(sub([b0[i & 1][0], b0[i >> 1 & 1][1], b0[i >> 2][2]], c), e))); return m * 1.08 + 3; }, x = R(e1), y = R(e2); q3.push({ v: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => mad(mad(c, e1, a * x), e2, b * y)), col, al }); };
+  for (const c of G.cmds) if (c.z === 'cut') { const a = st['cp' + c.key] || 0; if (a > 0) quad(c.F, [.09, .27, .82], .3 * a); if ((st['cx' + c.key] || 0) > 0 && (c.kp || k < c.si)) for (const q of c.curves) extra.push({ ...q, x: 1, pr: st['cx' + c.key] }); }
+  for (const i of sweeps) { const v = sweepLv(i); if (v.flat) continue; const l = v.lo + (v.hi - v.lo) * (st['sw' + i] * 1.04 - .02), F = { t: 0, n: v.d, d: l }; quad(F, [.09, .27, .82], .22 * Math.min(1, st['sw' + i] * 12, (1 - st['sw' + i]) * 12)); if (!dragging) for (const S1 of [G.stages[i - 1].S, g.mk([{ o: '+', p: G.stages[i].c.p }], G.stages[i].S)]) for (const q of g.section(S1, F, 60)) line(T, q.p.map(C.to), 1.5, BLU, 0, sp * .9); for (const e of v.xs) for (let j = 1; j < e.p.length; j++) { const a = dot(e.p[j - 1], v.d) - l, b = dot(e.p[j], v.d) - l; if (a * b < 0) dot2(T, C.to(mix(e.p[j - 1], e.p[j], a / (a - b))), 4.5, RED, sp); } }
+  for (const q of G.quads) if (st[q.k] > 0) q3.push({ v: q.v, col: [.09, .27, .82], al: .28 * st[q.k], txt: q.txt });
+  // 着色
+  if (gl) {
+    const x = vp.x * dpr, y = (H - vp.y - vp.h) * dpr, w = vp.w * dpr, h = vp.h * dpr; gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h); gl.viewport(0, 0, cg.width, cg.height); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.uniform3fv(U.r, C.r); gl.uniform3fv(U.u, C.up); gl.uniform3fv(U.d, C.d); gl.uniform3fv(U.o, C.c); gl.uniform4f(U.s, C.s * 2 / W, C.s * 2 / H, C.cx * 2 / W - 1, 1 - C.cy * 2 / H);
+    const put = (m, al, mv = [0, 0, 0], f = [0, 0, 0, 0]) => { if (!m || al <= 0) return; bind(m.b); gl.uniform3fv(U.mv, mv); gl.uniform1f(U.al, al); gl.uniform4fv(U.f, f); gl.drawArrays(gl.TRIANGLES, 0, m.n); };
+    if (sg) put(meshOf(k), xray ? .42 : 1);
+    const flat3 = (v, col, al) => { const d = []; for (let i = 1; i + 1 < v.length; i++) for (const p of [v[0], v[i], v[i + 1]]) d.push(...p, 0, 0, 1, 0); gl.bindBuffer(gl.ARRAY_BUFFER, dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.DYNAMIC_DRAW); put({ b: dyn, n: d.length / 7 }, 1, [0, 0, 0], [...col, al]); };
+    for (const q of G.polys) { const a = st['f:' + q.names.join('')] || 0; if (a > 0) flat3(q.v, [.97, .74, .24], (xray ? .4 : .78) * a); }
+    gl.depthMask(false); for (const q of q3) flat3(q.v, q.col, q.al);
+    for (let i = 1; i < G.stages.length; i++) { const t = st['tool' + i] || 0; if (t > 0) put(toolOf(i).m, 1, [0, 0, 0], [.91, .3, .2, .32 * t]); }
+    gl.depthMask(true); for (let i = 1; i <= k; i++) { const t = st['gh' + i] || 0; if (t > 0 && t < 1) { const c = G.stages[i].c, d = c.z === 'cut' ? c.F.n : [0, 0, 1]; put(ghostOf(i), (1 - t) * .9, mul(d, t * G.size * .55)); } }
+  }
+  for (const q of q3) { line(T, [...q.v, q.v[0]].map(C.to), 1, BLU, 0, sp * Math.min(1, q.al * 3)); if (q.txt) text(T, q.txt, ...C.to(mix(q.v[3], q.v[1], .07)), BLU, sp, 17); }
+  for (let i = 1; i < G.stages.length; i++) { const t = st['tool' + i] || 0; if (t > 0) { const o = toolOf(i); for (const s of g.split([...o.e, ...g.silh(o.S, C.d, 60)], { S: o.S, polys: [], size: G.size }, C.d, 1)) if (!s.h) line(T, s.p.map(C.to), 1.4, RED, 0, sp * t); } }
+  // 棱线、轮廓线（带消隐）
+  const quick = !!tw || dragging || orbit, cs = [...(sg ? [...curves(k), ...g.silh(sg.S, C.d, quick ? 48 : 72)] : []), ...extra, ...wire().filter(w => st[w.key] > 0)];
+  const L = g.split(cs, O, C.d, quick);
+  for (const hid of [1, 0]) for (const o of L) if (o.h == hid) {
+    const c = o.c; let a = sp * (c.key ? st[c.key] : 1), ps = o.p;
+    if (c.x && c.ck?.startsWith('sw')) { const i = c.k, s = st['sw' + i] || 0; if (s < 1 && G.stages[i]) { if (s <= 0) a *= G.stages[i].c.op === '-' ? 1 : 0; else if (G.stages[i].c.op !== '-') { const v = sweepLv(i), l = v.lo + (v.hi - v.lo) * (s * 1.04 - .02); if (v.flat) a *= s; else { const runs = []; let r = []; for (let j = 0; j < ps.length; j++) { if (dot(ps[j], v.d) <= l) r.push(ps[j]); else if (r.length) { runs.push(r); r = []; } } if (r.length) runs.push(r); for (const q of runs) if (q.length > 1) line(T, q.map(C.to), hid ? 1.4 : 3, RED, hid, a * (hid ? .6 : 1)); continue; } } } }
+    if (c.pr !== undefined && c.pr < 1) ps = part(ps, c.pr);
+    line(T, ps.map(C.to), hid ? 1.2 : c.x ? 3 : c.w || 1.8, c.x ? RED : INK, hid, a * (hid ? .55 : 1));
+  }
+  const nm = Object.values(G.pts).filter(p => st['p:' + p.n] > 0), ps = nm.map(p => C.to(p.p)), mid = cen(ps);
+  nm.forEach((p, i) => { const a = sp * st['p:' + p.n]; dot2(T, ps[i], p.vx ? 2.6 : 4, INK, a); text(T, sub1(p.n), ...away(ps[i], mid, 15), INK, a, 17); });
+}
+
+// ---------- 步骤 ----------
+const cum = i => { const o = {}; for (let j = 0; j <= i; j++) Object.assign(o, G.steps[j].set); return o; };
+function go(i, jump) {
+  i = cl(i, 0, G.steps.length - 1); const back = i < cur; cur = i; ov = null; const b = cum(i); for (const k in S) if (!(k in b)) b[k] = 0; if (!('stage' in b) || cum(i).stage === undefined) b.stage = -1;
+  start(b, b.un || 0, jump || still ? 0 : Object.keys(b).some(k => /^sw/.test(k) && (S[k] || 0) < b[k] && G.stages[+k.slice(2)]?.c.op !== '-' && !G.stages[+k.slice(2)]?.c.still) ? 4200 : Math.abs((b.un || 0) - un) > .5 ? 1700 : back ? 500 : 1100); ui();
+}
+function start(b, u, d) { const now = performance.now(); if (!d) { for (const k in b) S[k] = b[k]; un = u; tw = null; } else { const a = { ...S }; if (b.stage !== undefined) S.stage = b.stage; for (let i = 1; i < G.stages.length; i++) if (b['gh' + i] && !a['gh' + i]) a['gh' + i] = 0; tw = { a, b, u0: un, u1: u, t0: now, d }; } if (playing) playing = now + d + 1300 + G.steps[cur].cap.length * 75; wake(); }
+function setView(v) { if (!G) return; split2 = v === 2; if (v < 2) { ov = v; const b = { ...(tw ? tw.b : S) }; start(b, v, still ? 0 : 1500); } cam.px = cam.py = 0; cam.z = 1; ui(); wake(); }
+function setPlay(on) { if (on && cur >= G.steps.length - 1) go(0); playing = on ? performance.now() + 900 : 0; ui(); wake(); }
+function ui() {
+  const s = G.steps; $('cap').textContent = s[cur].cap; $('num').textContent = `${cur + 1} / ${s.length}`; $('prev').disabled = !cur; $('next').disabled = cur === s.length - 1; $('play').textContent = playing ? '暂停' : cur === s.length - 1 ? '重播' : '播放';
+  const bar = $('bar'); if (bar.children.length !== s.length) { bar.replaceChildren(...s.map((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', '第 ' + (i + 1) + ' 步'); b.onclick = () => { setPlay(false); go(i); }; return b; })); } [...bar.children].forEach((b, i) => { b.className = i === cur ? 'now' : i < cur ? 'on' : ''; });
+  const u = tw ? tw.u1 : un; $('v0').setAttribute('aria-pressed', !split2 && u < .5); $('v1').setAttribute('aria-pressed', !split2 && u >= .5); $('v2').setAttribute('aria-pressed', split2); keep();
+}
+function keep() { try { localStorage.setItem('dg1', JSON.stringify({ s: good, c: cur })); } catch {} }
+
+// ---------- 指令 → 场景 ----------
+function load(text, o = {}) {
+  const R = Script.build(text); if (R.errs.length) return R.errs;
+  if (gl) for (const k in cache) { const m = cache[k]; if (m && m.b && m.n !== undefined && k[0] !== 'c') gl.deleteBuffer(m.b); }
+  G = R; cache = {}; views = null; if (R.text !== text || o.put) $('src').value = R.text; good = R.text;
+  if (o.live) { cur = cl(cur, 0, G.steps.length - 1); S = { stage: -1, ...cum(cur) }; tw = null; un = ov ?? (S.un || 0); ui(); wake(); }
+  else { S = { stage: -1 }; cam.z = 1; cam.px = cam.py = 0; un = 0; tw = null; cur = 0; $('bar').replaceChildren(); go(o.at === 'home' ? G.home ?? 0 : o.at ?? 0, 1); if (o.play) setPlay(true); }
+  if (!o.noSl) sliders(); return null;
+}
+let dragging = false, orbit = false, lt = 0;
+function sliders() {
+  const R = G.refs.slice(0, 15); $('par').hidden = !R.length;
+  $('sl').replaceChildren(...R.map((r, i) => {
+    const l = document.createElement('label'), o = document.createElement('output'), n = document.createElement('input'); n.type = 'range'; n.id = 'k' + i + '-o'; const pt = /^点/.test(r.label), K = G.K, a = r.ang ? 0 : pt ? 0 : r.free || /截平面/.test(r.label) ? Math.min(-40 / K, r.v) : 1 / Math.max(1, K), b = r.ang ? 180 : pt ? Math.max(90 / K, Math.ceil(r.v * 1.3)) : r.free || /截平面/.test(r.label) ? Math.max(90 / K, r.v) : Math.max(40 / K, Math.ceil(r.v * 2.2));
+    n.min = a; n.max = b; n.step = r.ang || K <= 1 ? Number.isInteger(r.v) ? 1 : .1 : .1; n.value = r.v; o.textContent = r.v + (r.ang ? '°' : ''); l.append(r.label, o, n);
+    n.oninput = () => { dragging = true; o.textContent = n.value + (r.ang ? '°' : ''); setNums([[i, +n.value]]); };
+    n.onchange = () => { dragging = false; cache = {}; views = null; wake(); }; return l;
+  }));
+}
+let pend = null;
+function setNums(list) { pend = list; if (setNums.q) return; setNums.q = requestAnimationFrame(() => { setNums.q = 0; let t = $('src').value; const R = G.refs; if (t !== G.text && !setNums.bad) t = G.text; t = (setNums.bad || G).text; const rf = (setNums.bad || G).refs; for (const [i, v] of [...pend].sort((a, b) => rf[b[0]].at - rf[a[0]].at)) t = t.slice(0, rf[i].at) + v + t.slice(rf[i].at + rf[i].n); $('src').value = t; const e = load(t, { live: 1, noSl: 1 }); say(e ? e[0].msg : '', !!e); }); }
+function say(t, bad) { $('msg').textContent = t || ''; $('msg').className = bad ? 'bad' : ''; }
+const remember = () => { if (good && hist[hist.length - 1] !== good) hist.push(good); $('undo').disabled = !hist.length; };
+function run(text, o) { const old = good; const e = load(text, o); if (!e && old && old !== good) { hist.push(old); $('undo').disabled = false; } return e; }
+
+// ---------- 手势 ----------
+{ const el = $('hit'), P = new Map(); let grab = null, d0 = 0, z0 = 1, mv = 0;
+  const pos = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); const p = pos(e); P.set(e.pointerId, p); mv = 0; if (P.size === 1) { let b = 26; grab = null; for (const h of hits) { const d = Math.hypot(h.x - p[0], h.y - p[1]); if (d < b) { b = d; grab = h; } } if (grab) { const pt = G.pts[grab.n]; grab = { ...grab, s: grab.s * G.K, q: G.K > 1 ? 10 : 1, ids: pt.ids, v0: pt.ids.map(i => G.refs[i].v), p0: p }; setPlay(false); } } else { grab = null; const [a, c] = [...P.values()]; d0 = Math.hypot(a[0] - c[0], a[1] - c[1]); z0 = cam.z; } });
+  el.addEventListener('pointermove', e => {
+    const o = P.get(e.pointerId); if (!o || !G) return; const p = pos(e), dx = p[0] - o[0], dy = p[1] - o[1]; P.set(e.pointerId, p); mv += Math.abs(dx) + Math.abs(dy);
+    if (P.size > 1) { const [a, c] = [...P.values()]; cam.z = cl(z0 * Math.hypot(a[0] - c[0], a[1] - c[1]) / d0, .4, 6); cam.px += dx / 2; cam.py += dy / 2; wake(); return; }
+    if (grab) { dragging = true; const q = grab.q, X = Math.round((p[0] - grab.p0[0]) / grab.s * q) / q, Y = Math.round((p[1] - grab.p0[1]) / grab.s * q) / q, v = grab.v0, m = grab.v === 'V' ? [-X, 0, -Y] : grab.v === 'H' ? [-X, Y, 0] : [0, X, -Y]; setNums(grab.ids.map((i, j) => [i, Math.max(0, +(v[j] + m[j]).toFixed(1))])); return; }
+    const flatv = split2 ? (W > H * 1.15 ? p[0] > W / 2 : p[1] > H * .47) : un > .5; if (flatv) { cam.px += dx; cam.py += dy; } else { orbit = true; cam.az = ((cam.az + dx * -.45 + 540) % 360) - 180; cam.el = cl(cam.el + dy * .35, -89, 89); } wake();
+  });
+  const up = e => { P.delete(e.pointerId); if (!P.size) { if (grab && dragging) { dragging = false; cache = {}; views = null; sliders(); } grab = null; orbit = false; wake(); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { e.preventDefault(); cam.z = cl(cam.z * Math.exp(-e.deltaY * .0015), .4, 6); wake(); }, { passive: false }); el.addEventListener('dblclick', () => $('reset').click());
+}
+$('v0').onclick = () => setView(0); $('v1').onclick = () => setView(1); $('v2').onclick = () => setView(2);
+$('xray').onclick = e => { xray = !xray; e.currentTarget.setAttribute('aria-pressed', xray); wake(); };
+$('reset').onclick = () => { Object.assign(cam, { az: AZ, el: EL, z: 1, px: 0, py: 0 }); wake(); };
+$('prev').onclick = () => { setPlay(false); go(cur - 1); }; $('next').onclick = () => { setPlay(false); go(cur + 1); }; $('play').onclick = () => setPlay(!playing);
+$('undo').onclick = () => { const t = hist.pop(); $('undo').disabled = !hist.length; if (t) { load(t, { put: 1, at: 'home' }); say('已回到上一个图形。'); markEx(); } };
+addEventListener('keydown', e => { if (/TEXTAREA|INPUT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
+const top3 = () => { if (innerWidth < 900) scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); };
+
+// ---------- 例题与写法 ----------
+const TRI = '平面 A(75,30,12) B(45,8,55) C(15,42,25)', EX = [
+  ['点、线、面', [['点的投影', '点 A(55,22,40)'], ['重影点', '点 A(50,38,20) B(50,14,20) C(22,14,44)'], ['直角三角形法求真长', '直线 A(65,12,12) B(20,36,42)\n真长 AB'], ['直线与平面交点', TRI + '\n直线 D(70,46,22) E(20,6,40)\n交点 DE ABC'], ['两平面交线', TRI + '\n平面 D(70,42,46) E(8,24,40) F(48,6,8)\n交线 ABC DEF']]],
+  ['换面法', [['直线：真长与倾角', '直线 A(65,12,12) B(20,36,42)\n换面 AB'], ['平面实形', TRI + '\n换面 ABC'], ['点到平面距离', TRI + '\n点 D(30,10,10)\n距离 D ABC']]],
+  ['截交线', [['圆柱→椭圆', '圆柱 半径22 高70\n截 正垂面 45° 高38'], ['圆锥→椭圆', '圆锥 半径30 高70\n截 正垂面 35° 高28'], ['圆锥→抛物线', '圆锥 半径30 高60\n截 正垂面 63.4° 高14'], ['圆锥→双曲线', '圆锥 半径30 高70\n截 正平面 10 去前'], ['六棱柱斜切', '正六棱柱 边长24 高60\n截 正垂面 35° 高34'], ['四棱锥中点截面', '正四棱锥 P-ABCD 边长50 高60\n中点 M PC\n截 过 A D M'], ['球切三刀', '球 半径32\n截 z=50 去上\n截 x=14 去左\n截 y=16 去前']]],
+  ['相贯线', [['正交圆柱', '圆柱 半径24 高70\n圆柱 半径16 高80 轴X'], ['等径圆柱', '圆柱 半径20 高70\n圆柱 半径20 高76 轴X'], ['偏交圆柱', '圆柱 半径24 高70\n圆柱 半径14 高80 轴X 偏移(0,8,0)'], ['圆锥与圆柱', '圆锥 半径32 高76\n圆柱 半径11 高80 轴X 中心(0,0,24)'], ['球穿圆孔', '球 半径30\n挖 圆柱 半径14 高80 轴Y'], ['圆柱穿方孔', '圆柱 半径26 高66\n挖 长方体 24 70 24']]],
+  ['组合体三视图', [['支座', '长方体 70 44 14\n加 圆柱 半径17 高34 顶面\n挖 圆柱 半径9 高120\n挖 长方体 30 60 12 中心(0,0,2)'], ['V 形块', '长方体 70 36 40\n挖 长方体 32 60 32 转45° 轴Y 中心(0,0,40)'], ['开槽圆筒', '圆柱 半径26 高60\n挖 圆柱 半径16 高80\n挖 长方体 16 80 24 中心(0,0,52)']]]];
+$('exs').innerHTML = EX.map(([t, l], i) => `<h3>${t}</h3><div class="row">${l.map(([n], j) => `<button data-e="${i},${j}">${n}</button>`).join('')}</div>`).join('');
+const markEx = () => document.querySelectorAll('[data-e]').forEach(b => { const [i, j] = b.dataset.e.split(','); b.classList.toggle('on', EX[i][1][j][1] === good); });
+$('exs').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; const [i, j] = b.dataset.e.split(','); const r = run(EX[i][1][j][1], { put: 1, play: 1 }); say(r ? r[0].msg : '', !!r); markEx(); top3(); };
+const SYN = [['定义点、线、面：坐标依次是到 W、V、H 面的距离', ['点 A(50,20,35)', '直线 A(60,10,12) B(20,36,40)', '平面 A(70,30,10) B(40,8,50) C(15,40,22)', '中点 M AB', '分点 N AB 1:2']], ['立体：可以写半径、直径、边长、高，也可以给顶点取名', ['圆柱 半径20 高60', '圆锥 半径25 高60', '圆台 下半径26 上半径14 高40', '球 半径30', '长方体 60 40 30', '正六棱柱 边长22 高50', '正四棱锥 P-ABCD 边长50 高60', '正三棱柱 ABC-A1B1C1 边长40 高50']], ['叠加、挖切：轴X / 轴Y / 轴Z 定方向，中心(x,y,z)、偏移(x,y,z)、顶面 定位置', ['加 圆柱 半径12 高70 轴X', '挖 圆柱 半径10 高90', '挖 长方体 16 80 24 偏移(0,0,20)']], ['截切：去上、去下、去左、去右、去前、去后；写“不移去”则只画交线', ['截 正垂面 45° 高30', '截 z=20 去上', '截 正平面 10 去前', '截 过 A B M']], ['作图方法', ['真长 AB', '换面 AB', '换面 ABC', '交点 DE ABC', '距离 D ABC', '交线 ABC DEF']], ['讲解：括号里写要高亮的点或线', ['说明(AB): 这里写一句讲解']]];
+$('syn').innerHTML = SYN.map(([t, l]) => `<div><p>${t}</p>${l.map(s => `<button data-s="${s}">${s}</button>`).join('')}</div>`).join('');
+$('syn').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; const t = $('src'); t.value = t.value.trimEnd() + (t.value.trim() ? '\n' : '') + b.dataset.s; say('已加到指令末尾，点“开始演示”生效。'); t.focus(); t.scrollIntoView({ block: 'center' }); };
+
+// ---------- Claude：识图与自然语言 ----------
+let sample = null, caps = null, blob = null, ctl = null;
+const SPEC = `你是画法几何演示软件的指令生成器。把用户的题图或描述翻译成下面的指令语言，每行一条。只能用列出的写法。
+坐标：第一分角，X 向左为正（到 W 面的距离），Y 向前为正（到 V 面的距离），Z 向上为正（到 H 面的距离）。点的坐标都是正数，各点离三个投影面留出约图形尺寸的五分之一。尺寸直接用题目原来的数，软件会自动缩放到合适大小；图上没有标尺寸时按比例取整数。
+点线面：点 A(50,20,35)｜直线 AB｜直线 A(..) B(..)｜平面 ABC｜中点 M AB｜分点 N AB 1:2（AN:NB=1:2）。点名是一个大写字母，可带数字，如 A1。
+立体（第一条立体的底面中心在原点、轴线竖直，球的最低点在原点，软件自动平移到第一分角）：圆柱 半径20 高60｜圆锥 半径25 高60｜圆台 下半径26 上半径14 高40｜球 半径30｜半球 半径30｜长方体 X向长 Y向宽 Z向高｜正方体 棱长40｜正六棱柱 边长22 高50｜正四棱锥 P-ABCD 边长50 高60｜正三棱柱 ABC-A1B1C1 边长40 高50。
+底面顶点顺序从左后开始逆时针：A 左后、B 左前、C 右前、D 右后。
+不规则的棱锥棱柱：先用“点”给出全部顶点坐标，再写 棱锥 P-ABCD 或 棱柱 ABC-A1B1C1 或 多面体 ABCDEF（凸多面体）。
+布尔：行首加“加”或“挖”。方向：轴X、轴Y、轴Z。位置：中心(x,y,z) 或 底心(x,y,z) 或 偏移(x,y,z) 或 顶面。中心的坐标以第一个立体的底面中心为原点。不写位置时与已有立体居中对齐。长方体的长宽高始终沿 X、Y、Z，可加“转45° 轴Y”绕过中心的轴旋转。
+截切：截 正垂面 45° 高30（倾角是与 H 面的夹角，高是与轴线相交处的高度）｜截 侧垂面 30° 高20｜截 铅垂面 45°｜截 x=10 去左｜截 y=10 去前｜截 z=20 去上｜截 过 A M D（过三个已定义的点，只画交线；加“去上”等才移去）。
+作图：真长 AB｜换面 AB｜换面 ABC（求实形）｜交点 DE ABC｜距离 D ABC｜交线 ABC DEF。
+讲解：说明(AB,M): 文字。括号里是要高亮的点、线、面，可省略。每条不超过 60 字，不用 LaTeX。
+一道题如果需要证明或计算，用若干条“说明”按解题顺序讲清楚，先画图后讲解。组合体三视图要还原成立体，用 加/挖/截 搭出来。
+只输出一个 JSON 对象：{"title":"不超过12字","script":"多行指令，用\\n分隔","note":"一句话：图里看到了什么、哪些尺寸是你估计的"}。
+例：{"title":"四棱锥中点截面","script":"正四棱锥 P-ABCD 边长50 高60\\n中点 M PC\\n截 过 A D M\\n说明(AD,M): AD∥BC，所以截面与平面 PBC 的交线平行于 BC。","note":"底面边长和高按图上比例估计。"}`;
+const ERR = { rate_limited: '用得太频繁或额度用完了，稍后再试。', refused: 'Claude 没有处理这个内容，换一张图或换个说法。', image_rejected: '这张图读不了，请换成 JPG 或 PNG。', invalid_json: '没有得到可用的指令，请再试一次或补充文字说明。', session_expired: '登录过期了，请重新登录 Claude。' };
+// 单文件版：直接调用看图模型（OpenAI 兼容接口），密钥只存在本机
+const VENDOR = {
+  zp: { n: '智谱 GLM-4.6V-Flash（免费）', u: 'https://open.bigmodel.cn/api/paas/v4', m: 'glm-4.6v-flash', k: 'https://open.bigmodel.cn/usercenter/apikeys', raw: 1, x: { thinking: { type: 'enabled' } } },
+  zq: { n: '智谱 GLM-4.6V（更准，按量付费）', u: 'https://open.bigmodel.cn/api/paas/v4', m: 'glm-4.6v', k: 'https://open.bigmodel.cn/usercenter/apikeys', raw: 1, x: { thinking: { type: 'enabled' } } },
+  sf: { n: '硅基流动 Qwen3-VL-32B（按量付费）', u: 'https://api.siliconflow.cn/v1', m: 'Qwen/Qwen3-VL-32B-Instruct', k: 'https://cloud.siliconflow.cn/account/ak' },
+  my: { n: '自己填写（OpenAI 兼容接口）', u: '', m: '' } };
+let conf = { v: 'zp', keys: {}, u: '', m: '' }; try { conf = { ...conf, ...JSON.parse(localStorage.getItem('dgkey') || '{}') }; } catch {}
+const local = !/^https?:$/.test(location.protocol) || location.origin === 'null';
+async function why() { // 分清三种“连不上”
+  let up = false; try { await fetch(vend().u, { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }); up = true; } catch {}
+  return !up ? '连不上这家平台的服务器，请检查网络后再试。' : local ? '网络是通的，但你是从本地文件打开的，平台不接受这种来源，换浏览器也没用。请改用网页链接打开；或者点下面的“复制提示词”，去别的 AI 里识图。' : '网络是通的，但这家平台不让网页直接调用。可以在上面换一家，或点下面的“复制提示词”。';
+}
+const slot = v => v === 'zq' ? 'zp' : v, vend = () => { const v = VENDOR[conf.v] || VENDOR.zp; return conf.v === 'my' ? { ...v, u: conf.u.trim().replace(/\/(chat\/completions)?\/*$/, ''), m: conf.m.trim() } : v; }, keyOf = () => conf.keys[slot(conf.v)] || '';
+const FORMAT = `
+按下面的格式回答，三段都要有：
+【题意】用一两句话抄下题目已知条件，说明图里是什么立体；如果是三视图，先说出由哪几个基本体叠加或挖切而成，各部分的长宽高。
+【指令】
+\`\`\`
+每行一条指令，不要写任何别的字
+\`\`\`
+【备注】哪些尺寸是你估计的。
+
+例一（立体几何题：四棱锥 P-ABCD，底面是边长 2 的正方形，PA⊥底面，PA=2，E 是 PC 中点，证明 PA∥平面 BDE 一类）：
+\`\`\`
+点 A(3,1,0.5) B(3,3,0.5) C(1,3,0.5) D(1,1,0.5) P(3,1,2.5)
+棱锥 P-ABCD
+中点 E PC
+直线 BE DE
+说明(PA,ABCD): PA 垂直于底面 ABCD。
+\`\`\`
+例二（三视图：底板 60×40×12，上面叠一个直径 30、高 28 的圆柱，中间有直径 16 的通孔）：
+\`\`\`
+长方体 60 40 12
+加 圆柱 直径30 高28 顶面
+挖 圆柱 直径16 高100
+\`\`\`
+例三（圆柱被与水平面成 45° 的正垂面截切，补画左视图）：
+\`\`\`
+圆柱 半径20 高60
+截 正垂面 45° 高35
+\`\`\``;
+async function shrink(b) { // 压到 1600 像素以内，白底，去掉旋转信息
+  const im = new Image(); im.src = URL.createObjectURL(b); try { await im.decode(); } catch { throw { code: 'image_rejected' }; }
+  const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); return c.toDataURL('image/jpeg', .9);
+}
+async function chat(text, img, signal, small) {
+  const v = vend(), send = async url => { const body = { model: v.m, stream: !small, max_tokens: small ? 16 : 8000, messages: [{ role: 'user', content: url ? [{ type: 'image_url', image_url: { url } }, { type: 'text', text }] : text }], ...(small ? {} : { temperature: .2, ...(v.x || {}) }) }; try { return await fetch(v.u + '/chat/completions', { method: 'POST', signal, credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyOf() }, body: JSON.stringify(body) }); } catch (e) { throw signal?.aborted ? { code: 'cancelled' } : { code: 'net' }; } };
+  let q = await send(img && v.raw ? img.split(',')[1] : img); if (q.status === 400 && img && v.raw) q = await send(img);
+  if (!q.ok) { let t = ''; try { t = await q.text(); t = JSON.parse(t); t = t.error?.message || t.message || JSON.stringify(t); } catch {} throw { code: q.status === 401 || q.status === 403 ? 'key' : q.status === 429 ? 'busy' : 'http', status: q.status, text: String(t).slice(0, 120) }; }
+  if (/json/.test(q.headers.get('content-type') || '') || !q.body?.getReader) { const j = await q.text(); if (!/^\s*data:/.test(j)) return JSON.parse(j).choices?.[0]?.message?.content || ''; return sse(j); }
+  const rd = q.body.getReader(), de = new TextDecoder(); let buf = ''; try { for (;;) { const { done, value } = await rd.read(); if (done) break; buf += de.decode(value, { stream: true }); } } catch (e) { throw { code: signal?.aborted ? 'cancelled' : 'net' }; } return sse(buf);
+}
+const sse = t => t.split('\n').map(l => { const m = /^data:\s*(\{.*)/.exec(l); if (!m) return ''; try { return JSON.parse(m[1]).choices?.[0]?.delta?.content || ''; } catch { return ''; } }).join('');
+function readReply(t) { // 取最后一个代码块；没有代码块就取【指令】后面的行
+  t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\|[^|]*\|>/g, ''); const b = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map(m => m[1]), sec = n => (new RegExp('【' + n + '】\\s*([\\s\\S]*?)(?=【|```|$)').exec(t) || [])[1]?.trim() || '';
+  const s = (b.pop() || sec('指令') || t).split('\n').map(l => l.replace(/^\s*(?:\d+[.、)]\s+|[-*•]\s+)/, '').replace(/\$|\\/g, '').trim()).filter(l => l && !/^【/.test(l)).join('\n'); return { title: '', script: s, note: [sec('题意'), sec('备注')].filter(Boolean).join(' ') };
+}
+function prune(s) { // 改过一次仍有个别行看不懂：跳过这些行，并如实告诉用户
+  const bad = []; let ls = s.split('\n').filter(l => l.trim()); for (let i = 0; i < 6; i++) { const R = Script.build(ls.join('\n')); if (!R.errs.length) return { s: ls.join('\n'), bad }; const x = R.errs.map(e => e.line).filter(Boolean); if (x.length) { bad.push(...x); ls = ls.filter(l => !x.includes(l.trim())); } else { const m = /点 (\S+) 还没有定义/.exec(R.errs[0].msg), k = m ? ls.findIndex(l => l.replace(/[₀-₉]/g, d => d.charCodeAt(0) - 8320).includes(m[1].replace(/[₀-₉]/g, d => d.charCodeAt(0) - 8320))) : ls.length - 1; if (k < 0 || ls.length < 2) return null; bad.push(ls[k]); ls.splice(k, 1); } } return null;
+}
+async function think(req, signal) { if (!window.SOLO) return sample.json(req, { modelTier: 'complex', signal, cache: false, ...(blob ? { images: [blob] } : {}) }); if (blob && !think.img) think.img = await shrink(blob); return readReply(await chat(req, blob ? think.img : '', signal)); }
+async function ask(extra) {
+  if (window.SOLO && !keyOf()) { setup(true); say(blob ? '第一次用先填一次密钥，填好后会自动开始识图。' : '看不懂的句子可以交给看图模型处理，先填一次密钥。'); ask.wait = extra || ' '; return; } think.img = null; const who = window.SOLO ? '模型' : 'Claude';
+  ctl = new AbortController(); const t0 = Date.now(), my = ctl, tick = setInterval(() => say(`${who} 正在${blob ? '看图' : '理解描述'}并编写指令… ${Math.round((Date.now() - t0) / 1000)} 秒`), 1000); say(`${who} 正在${blob ? '看图' : '理解描述'}并编写指令…`); $('go').textContent = '停止';
+  try {
+    const req = (window.SOLO ? SPEC.slice(0, SPEC.indexOf('只输出一个 JSON')) + FORMAT : SPEC) + '\n\n' + (blob ? '题图见附件。' : '') + (extra ? '用户的文字：\n' + extra.slice(0, 4000) : '用户没有写文字，请按图还原并演示。');
+    let bad = [], r = await think(req, my.signal), s = String(r?.script || ''), R = Script.build(s);
+    if (R.errs.length) { say('正在修正几条指令…'); r = await think(req + `\n\n你上次给出的指令：\n${s}\n软件报错：\n${R.errs.map(e => e.line + ' → ' + e.msg).join('\n')}\n请改正后按同样的格式重新完整输出。`, my.signal); s = String(r?.script || ''); if (Script.build(s).errs.length) { const p = prune(s); if (p) { s = p.s; bad = p.bad; } } }
+    clearInterval(tick); const e = run(s, { put: 1, play: 1 }); if (e) { $('src').value = s; say('有一行没能画出来：' + (e[0].line ? '“' + e[0].line + '” ' : '') + e[0].msg, 1); } else { say((r.title ? r.title + '：' : '') + (r.note || '已生成演示。') + (bad.length ? ' 有 ' + bad.length + ' 行没看懂，已跳过：' + bad.join('；') : '')); clearPic(!!window.SOLO); markEx(); top3(); }
+  } catch (e) { clearInterval(tick); if (window.SOLO) { say(e.code === 'cancelled' ? '已停止。' : e.code === 'key' ? '密钥不对或已失效，请重新填写。' : e.code === 'busy' ? '对方服务器正忙，或这个密钥的额度用完了，过一会儿再试。' + (e.text ? '（' + e.text + '）' : '') : e.code === 'net' ? await why() : e.code === 'image_rejected' ? '这张图读不了，请换成 JPG 或 PNG。' : '识图没成功：' + (e.text || e.message || '返回内容异常') + '。可以再试一次。', e.code !== 'cancelled'); if (e.code === 'key') setup(true); } else if (/not_granted|sampling_disabled|not_declared|capability/.test(e.code)) { sample = null; $('pick').hidden = true; say('没有获得使用 Claude 的许可。可以把题图直接发到聊天里，让 Claude 写好指令再粘贴到这里。', 1); } else say(e.code === 'cancelled' ? '已停止。' : ERR[e.code] || '连接中断了，请再试一次。', e.code !== 'cancelled'); }
+  ctl = null; $('go').textContent = '开始演示';
+}
+function setPic(f) { if (!f || !/^image\//.test(f.type)) return; blob = f; $('pic').src = URL.createObjectURL(f); $('shot').hidden = false; ask(/[一-龥]/.test($('src').value) && $('src').value !== good ? $('src').value : ''); }
+function clearPic(keep) { blob = null; if (keep !== true) $('shot').hidden = true; $('file').value = ''; }
+$('file').onchange = e => setPic(e.target.files[0]); $('nopic').onclick = () => clearPic();
+$('src').addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => /^image/.test(f.type)); if (f && (caps?.images || window.SOLO)) { e.preventDefault(); setPic(f); } });
+$('go').onclick = () => {
+  if (ctl) { ctl.abort(); return; } if (/```/.test($('src').value)) $('src').value = $('src').value.replace(/^\s*```.*$/gm, '').trim(); const t = $('src').value; if (blob) { ask(t !== good ? t : ''); return; }
+  const e = run(t, { play: 1 }); if (!e) { say(''); markEx(); top3(); return; }
+  if ((sample || window.SOLO && keyOf()) && t.trim()) { ask(t); return; } say((e[0].line ? '“' + e[0].line + '”：' : '') + e[0].msg, 1);
+};
+const shot = () => new Promise(ok => { const c = document.createElement('canvas'); c.width = cb.width; c.height = cb.height; const x = c.getContext('2d'); render(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, c.width, c.height); x.drawImage(cb, 0, 0); if (gl) { x.globalAlpha = +cg.style.opacity || 0; x.drawImage(cg, 0, 0); x.globalAlpha = 1; } x.drawImage(ct, 0, 0); c.toBlob(ok, 'image/png'); });
+const shotName = () => '画法几何-' + (G.title || G.steps[cur].cap.slice(0, 8)).replace(/[^\u4e00-\u9fa5\w]/g, '') + '.png';
+(async () => {
+  if (window.SOLO) { solo(); return; }
+  if (!window.claude?.use) return;
+  claude.use('downloads').then(d => { if (!d) return; $('save').hidden = false; $('save').onclick = async () => { try { await d.save({ filename: shotName(), data: await shot() }); } catch (e) { if (e.code !== 'declined') say('这里不能保存图片，可以直接截屏。', 1); } }; });
+  sample = await claude.use('sample'); if (!sample) return; caps = await sample.limits().catch(() => null); $('pick').hidden = !caps?.images; $('src').placeholder = '写指令，或直接用自己的话描述题目';
+})();
+// 单文件版：没有内置 Claude，改为复制提示词去问任意能看图的 AI
+function solo() {
+  $('save').hidden = false;
+  $('save').onclick = async () => { const u = URL.createObjectURL(await shot()); if (matchMedia('(pointer:coarse)').matches) { $('big').src = u; $('view').hidden = false; } else { const a = document.createElement('a'); a.href = u; a.download = shotName(); a.click(); } };
+  $('view').onclick = e => { if (e.target.id !== 'big') $('view').hidden = true; };
+  $('pic').onclick = () => { $('big').src = $('pic').src; $('view').hidden = false; };
+  const P = SPEC.slice(0, SPEC.indexOf('只输出一个 JSON')) + FORMAT + '\n\n请根据我发的题图或描述写指令。';
+  $('copy').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(P); ok = true; } catch { const t = document.createElement('textarea'); t.value = P; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove(); } $('kmsg').textContent = ok ? '已复制。把它和题图一起发给能看图的 AI，再把得到的指令粘贴到上面的框里。' : '这个浏览器不让复制，请换系统浏览器打开本文件。'; };
+  $('kv').innerHTML = Object.entries(VENDOR).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join(''); $('kv').value = conf.v;
+  const store = () => { try { localStorage.setItem('dgkey', JSON.stringify(conf)); } catch {} }, show = () => { const my = conf.v === 'my'; $('kmy').hidden = !my; $('kget').closest('ol').hidden = my; $('kget').href = VENDOR[conf.v].k || '#'; $('kk').value = keyOf(); $('ku').value = conf.u; $('km').value = conf.m; $('kdel').disabled = !keyOf(); };
+  $('kv').onchange = () => { conf.v = $('kv').value; store(); show(); $('kmsg').textContent = ''; };
+  $('set').onclick = () => setup($('key').hidden); show(); $('kloc').hidden = !local;
+  $('kdel').onclick = () => { delete conf.keys[slot(conf.v)]; store(); show(); $('kmsg').textContent = '已删除保存在本机的密钥。'; };
+  $('kok').onclick = async () => {
+    const k = $('kk').value.trim().replace(/^Bearer\s+/i, ''); conf.u = $('ku').value; conf.m = $('km').value; if (!k) { $('kmsg').textContent = '还没有粘贴密钥。'; return; } if (conf.v === 'my' && (!/^https?:\/\//.test(conf.u) || !conf.m)) { $('kmsg').textContent = '接口地址要以 https:// 开头，模型名也要填。'; return; }
+    conf.keys[slot(conf.v)] = k; $('kok').disabled = true; $('kmsg').textContent = '正在测试…';
+    try { await chat('回复一个字：好', '', null, 1); store(); show(); $('kmsg').textContent = '可以用了。'; if (ask.wait) { const w = ask.wait.trim(); ask.wait = ''; setup(false); if (blob || w) ask(w); } }
+    catch (e) { if (e.code === 'key') { delete conf.keys[slot(conf.v)]; $('kmsg').textContent = '这个密钥不对，请重新复制一次，注意不要漏掉开头和结尾。'; } else { store(); show(); $('kmsg').textContent = e.code === 'net' ? '密钥已保存。' + await why() : e.code === 'busy' ? '密钥已保存，但对方现在很忙或额度不足，稍后再试。' : '密钥已保存，但测试返回：' + (e.text || e.status || '异常'); } }
+    $('kok').disabled = false;
+  };
+}
+function setup(on) { $('key').hidden = !on; $('set').setAttribute('aria-expanded', on); if (on) $('key').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
+
+// ---------- 启动 ----------
+const boot = d => { let s = d?.s, c = d?.c; if (!s) try { const o = JSON.parse(localStorage.getItem('dg1') || 'null'); s = o?.s; c = o?.c; } catch {} if (!s || load(s, { put: 1, at: c ?? 0 })) load($('src').defaultValue, { put: 1, at: 'home' }); if (d?.t && d.t !== good) $('src').value = d.t; markEx(); };
+new ResizeObserver(resize).observe($('stage')); resize();
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ s: good, c: cur, t: $('src').value })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
+window.DG = { hits: () => hits, go, load, setView, cam, wake, get G() { return G; }, get cur() { return cur; }, finish() { if (tw) { tw.t0 = -1e9; } raf && cancelAnimationFrame(raf); frame(performance.now()); }, set(k, v) { S[k] = v; }, setun(v) { un = v; tw = null; render(); } };
+}
+</script>
+</body>
+</html>
