@@ -86,16 +86,19 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
   <p id="msg" role="status"></p>
   <style>#key{margin-top:14px;padding:14px;background:var(--soft);border-radius:6px}#key h3{margin:0 0 6px;font-size:17px}#key ol{margin:0 0 10px;padding-left:1.4em}#key label{display:block;font-size:15px;margin:10px 0 4px}#key input,#key select{width:100%;min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}#key a{color:var(--blue)}#key p{margin:10px 0 0;font-size:15px;color:var(--mute)}#kmsg{color:var(--ink)!important}#kloc{color:var(--red)!important;margin:0 0 6px!important}#pic{cursor:zoom-in}</style>
   <div id="key" hidden>
-    <h3>识图设置，只用填一次</h3>
-    <ol><li><a id="kget" href="#" target="_blank" rel="noopener">打开平台</a>，用手机号注册并登录</li><li>新建一个 API Key，复制</li><li>粘贴到下面，点“保存并测试”</li></ol>
+    <h3>识图设置，只用弄一次</h3>
     <p id="kloc" hidden>你现在是从本地文件打开的，看图平台多半会拒绝。识图请用网页链接打开，其他功能不受影响。</p>
     <label for="kv">看图模型</label><select id="kv"></select>
     <div id="kmy" hidden><label for="ku">接口地址</label><input id="ku" placeholder="https://…/v1" autocomplete="off"><label for="km">模型名</label><input id="km" autocomplete="off"></div>
+    <div id="klg" hidden><p style="margin:10px 0">点下面的按钮，用 GitHub、Google 或邮箱登录，再点同意授权，就会自动回到这里。每天大约能免费识别二三十道题。</p><button id="klogin" class="main">登录并授权</button></div>
+    <details id="kman"><summary style="font-size:15px;font-weight:500">手动填写密钥</summary>
+    <ol id="kol"><li><a id="kget" href="#" target="_blank" rel="noopener">打开平台</a>，注册并登录</li><li>新建一个 API Key，点复制按钮</li><li>粘贴到下面，点“保存并测试”</li></ol>
     <label for="kk">API Key</label><input id="kk" type="password" autocomplete="off" spellcheck="false">
-    <div class="row"><button id="kok" class="main">保存并测试</button><button id="kdel" disabled>删除密钥</button></div>
+    <div class="row" style="margin-top:10px"><button id="kok" class="main">保存并测试</button></div></details>
     <p id="kmsg" role="status"></p>
-    <p>密钥只存在这台设备的浏览器里，把网页或文件发给别人不会带出去。识图时，题图会发给你选的这家平台。</p>
-    <p>不想填密钥？<button id="copy">复制提示词，去别的 AI 里用</button></p>
+    <div class="row"><button id="kchk">检测哪家能用</button><button id="kdel" disabled>退出并删除</button></div>
+    <p>登录信息只存在这台设备的浏览器里，把网页发给别人不会带出去。识图时题图会发给所选平台，免费模型可能会留存图片，别发带个人信息的图。</p>
+    <p>不想登录？<button id="copy">复制提示词，去别的 AI 里用</button></p>
   </div>
 </section>
 <section id="par" class="pane"><h2>拖动参数</h2><div id="sl"></div></section>
@@ -1102,15 +1105,21 @@ const SPEC = `你是画法几何演示软件的指令生成器。把用户的题
 const ERR = { rate_limited: '用得太频繁或额度用完了，稍后再试。', refused: 'Claude 没有处理这个内容，换一张图或换个说法。', image_rejected: '这张图读不了，请换成 JPG 或 PNG。', invalid_json: '没有得到可用的指令，请再试一次或补充文字说明。', session_expired: '登录过期了，请重新登录 Claude。' };
 // 单文件版：直接调用看图模型（OpenAI 兼容接口），密钥只存在本机
 const VENDOR = {
+  or: { n: 'OpenRouter（免费，登录即用）', u: 'https://openrouter.ai/api/v1', m: 'nvidia/nemotron-3.5-super-vl:free', k: 'https://openrouter.ai/settings/keys', login: 1, max: 16000, x: { models: ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'openrouter/free'], reasoning: { effort: 'medium' } } },
   zp: { n: '智谱 GLM-4.6V-Flash（免费）', u: 'https://open.bigmodel.cn/api/paas/v4', m: 'glm-4.6v-flash', k: 'https://open.bigmodel.cn/usercenter/apikeys', raw: 1, x: { thinking: { type: 'enabled' } } },
   zq: { n: '智谱 GLM-4.6V（更准，按量付费）', u: 'https://open.bigmodel.cn/api/paas/v4', m: 'glm-4.6v', k: 'https://open.bigmodel.cn/usercenter/apikeys', raw: 1, x: { thinking: { type: 'enabled' } } },
   sf: { n: '硅基流动 Qwen3-VL-32B（按量付费）', u: 'https://api.siliconflow.cn/v1', m: 'Qwen/Qwen3-VL-32B-Instruct', k: 'https://cloud.siliconflow.cn/account/ak' },
   my: { n: '自己填写（OpenAI 兼容接口）', u: '', m: '' } };
-let conf = { v: 'zp', keys: {}, u: '', m: '' }; try { conf = { ...conf, ...JSON.parse(localStorage.getItem('dgkey') || '{}') }; } catch {}
+let conf = { v: 'or', keys: {}, u: '', m: '', ok: {} }; try { conf = { ...conf, ...JSON.parse(localStorage.getItem('dgkey') || '{}') }; if (!conf.ok) conf.ok = {}; if (!conf.ok[conf.v] && conf.v !== 'my') conf.v = 'or'; } catch {}
+const store = () => { try { localStorage.setItem('dgkey', JSON.stringify(conf)); } catch {} };
 const local = !/^https?:$/.test(location.protocol) || location.origin === 'null';
-async function why() { // 分清三种“连不上”
-  let up = false; try { await fetch(vend().u, { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }); up = true; } catch {}
-  return !up ? '连不上这家平台的服务器，请检查网络后再试。' : local ? '网络是通的，但你是从本地文件打开的，平台不接受这种来源，换浏览器也没用。请改用网页链接打开；或者点下面的“复制提示词”，去别的 AI 里识图。' : '网络是通的，但这家平台不让网页直接调用。可以在上面换一家，或点下面的“复制提示词”。';
+async function probe(u) { // 不带密钥，只看网页能不能读到这家的回应：ok / cors / off
+  try { await fetch(u + '/chat/completions', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer' }, body: '{}' }); return 'ok'; } catch {}
+  try { await fetch(u, { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }); return 'cors'; } catch { return 'off'; }
+}
+async function why() { // 分清几种“连不上”
+  const p = await probe(vend().u), alt = '点下面的“复制提示词”，去别的 AI 里识图。';
+  return p === 'off' ? '这台设备连不上这家平台的服务器。检查网络，或在上面换一家。' : p === 'ok' ? '平台能连上，但它没接受这个密钥。请重新复制一次，或换一家。' : local ? '网络是通的，但你是从本地文件打开的，平台不接受这种来源，换浏览器也没用。请改用网页链接打开；或者' + alt : '网络是通的，但这家平台不让网页直接调用。在上面换成 OpenRouter 试试，或者' + alt;
 }
 const slot = v => v === 'zq' ? 'zp' : v, vend = () => { const v = VENDOR[conf.v] || VENDOR.zp; return conf.v === 'my' ? { ...v, u: conf.u.trim().replace(/\/(chat\/completions)?\/*$/, ''), m: conf.m.trim() } : v; }, keyOf = () => conf.keys[slot(conf.v)] || '';
 const FORMAT = `
@@ -1146,13 +1155,16 @@ async function shrink(b) { // 压到 1600 像素以内，白底，去掉旋转�
   const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); return c.toDataURL('image/jpeg', .9);
 }
 async function chat(text, img, signal, small) {
-  const v = vend(), send = async url => { const body = { model: v.m, stream: !small, max_tokens: small ? 16 : 8000, messages: [{ role: 'user', content: url ? [{ type: 'image_url', image_url: { url } }, { type: 'text', text }] : text }], ...(small ? {} : { temperature: .2, ...(v.x || {}) }) }; try { return await fetch(v.u + '/chat/completions', { method: 'POST', signal, credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyOf() }, body: JSON.stringify(body) }); } catch (e) { throw signal?.aborted ? { code: 'cancelled' } : { code: 'net' }; } };
+  if (/[^\x21-\x7e]|\*{3}|\.{3}/.test(keyOf())) throw { code: 'odd' };
+  const v = vend(), send = async url => { const body = { model: v.m, stream: !small, max_tokens: small ? 64 : v.max || 8000, messages: [{ role: 'user', content: url ? [{ type: 'image_url', image_url: { url } }, { type: 'text', text }] : text }], ...(small ? v.x?.models ? { models: v.x.models } : {} : { temperature: .2, ...(v.x || {}) }) }; try { return await fetch(v.u + '/chat/completions', { method: 'POST', signal, credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyOf() }, body: JSON.stringify(body) }); } catch (e) { throw signal?.aborted ? { code: 'cancelled' } : { code: 'net' }; } };
   let q = await send(img && v.raw ? img.split(',')[1] : img); if (q.status === 400 && img && v.raw) q = await send(img);
-  if (!q.ok) { let t = ''; try { t = await q.text(); t = JSON.parse(t); t = t.error?.message || t.message || JSON.stringify(t); } catch {} throw { code: q.status === 401 || q.status === 403 ? 'key' : q.status === 429 ? 'busy' : 'http', status: q.status, text: String(t).slice(0, 120) }; }
-  if (/json/.test(q.headers.get('content-type') || '') || !q.body?.getReader) { const j = await q.text(); if (!/^\s*data:/.test(j)) return JSON.parse(j).choices?.[0]?.message?.content || ''; return sse(j); }
+  if (!q.ok) { let t = ''; try { t = await q.text(); t = JSON.parse(t); t = t.error?.message || t.message || JSON.stringify(t); } catch {} if (/data policy|privacy/i.test(t)) throw { code: 'policy' }; throw { code: q.status === 401 || q.status === 403 ? 'key' : q.status === 429 ? 'busy' : 'http', status: q.status, text: String(t).slice(0, 120) }; }
+  if (/json/.test(q.headers.get('content-type') || '') || !q.body?.getReader) { const j = await q.text(); if (!/^\s*(data)?:/.test(j)) { const o = JSON.parse(j); if (o.error) throw { code: 'http', text: String(o.error.message || '').slice(0, 120) }; return o.choices?.[0]?.message?.content || ''; } return sse(j); }
   const rd = q.body.getReader(), de = new TextDecoder(); let buf = ''; try { for (;;) { const { done, value } = await rd.read(); if (done) break; buf += de.decode(value, { stream: true }); } } catch (e) { throw { code: signal?.aborted ? 'cancelled' : 'net' }; } return sse(buf);
 }
-const sse = t => t.split('\n').map(l => { const m = /^data:\s*(\{.*)/.exec(l); if (!m) return ''; try { return JSON.parse(m[1]).choices?.[0]?.delta?.content || ''; } catch { return ''; } }).join('');
+const sse = t => { const o = sse0(t); if (!o.trim()) { const m = /"message"\s*:\s*"([^"]{1,160})/.exec(t.split('\n').find(l => /"error"/.test(l)) || ''); throw { code: 'http', text: m ? m[1] : '模型没有返回内容' }; } return o; };
+const sse0 = t => t.split('\n').map(l => { const m = /^data:\s*(\{.*)/.exec(l); if (!m) return ''; try { return JSON.parse(m[1]).choices?.[0]?.delta?.content || ''; } catch { return ''; } }).join('');
+const errText = async e => e.code === 'key' ? '密钥不对或已失效，请重新填写或重新登录。' : e.code === 'odd' ? '密钥里混进了不该有的字符，比如省略号或中文。请在平台上点“复制”按钮，不要手动选中。' : e.code === 'policy' ? 'OpenRouter 要求先允许使用免费模型：打开 openrouter.ai/settings/privacy，把免费模型那一项打开，再回来试。' : e.code === 'busy' ? '对方服务器正忙，或者今天的免费次数用完了，过一会儿再试。' + (e.text ? '（' + e.text + '）' : '') : e.code === 'net' ? await why() : e.code === 'image_rejected' ? '这张图读不了，请换成 JPG 或 PNG。' : '没成功：' + (e.text || e.message || '返回内容异常') + '。可以再试一次。';
 function readReply(t) { // 取最后一个代码块；没有代码块就取【指令】后面的行
   t = t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\|[^|]*\|>/g, ''); const b = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map(m => m[1]), sec = n => (new RegExp('【' + n + '】\\s*([\\s\\S]*?)(?=【|```|$)').exec(t) || [])[1]?.trim() || '';
   const s = (b.pop() || sec('指令') || t).split('\n').map(l => l.replace(/^\s*(?:\d+[.、)]\s+|[-*•]\s+)/, '').replace(/\$|\\/g, '').trim()).filter(l => l && !/^【/.test(l)).join('\n'); return { title: '', script: s, note: [sec('题意'), sec('备注')].filter(Boolean).join(' ') };
@@ -1162,14 +1174,14 @@ function prune(s) { // 改过一次仍有个别行看不懂：跳过这些行，
 }
 async function think(req, signal) { if (!window.SOLO) return sample.json(req, { modelTier: 'complex', signal, cache: false, ...(blob ? { images: [blob] } : {}) }); if (blob && !think.img) think.img = await shrink(blob); return readReply(await chat(req, blob ? think.img : '', signal)); }
 async function ask(extra) {
-  if (window.SOLO && !keyOf()) { setup(true); say(blob ? '第一次用先填一次密钥，填好后会自动开始识图。' : '看不懂的句子可以交给看图模型处理，先填一次密钥。'); ask.wait = extra || ' '; return; } think.img = null; const who = window.SOLO ? '模型' : 'Claude';
+  if (window.SOLO && !keyOf()) { setup(true); say(blob ? '第一次用要先登录一次，登录好会自动开始识图。' : '看不懂的句子可以交给看图模型处理，先登录一次。'); ask.wait = extra || ' '; return; } think.img = null; const who = window.SOLO ? '模型' : 'Claude';
   ctl = new AbortController(); const t0 = Date.now(), my = ctl, tick = setInterval(() => say(`${who} 正在${blob ? '看图' : '理解描述'}并编写指令… ${Math.round((Date.now() - t0) / 1000)} 秒`), 1000); say(`${who} 正在${blob ? '看图' : '理解描述'}并编写指令…`); $('go').textContent = '停止';
   try {
     const req = (window.SOLO ? SPEC.slice(0, SPEC.indexOf('只输出一个 JSON')) + FORMAT : SPEC) + '\n\n' + (blob ? '题图见附件。' : '') + (extra ? '用户的文字：\n' + extra.slice(0, 4000) : '用户没有写文字，请按图还原并演示。');
     let bad = [], r = await think(req, my.signal), s = String(r?.script || ''), R = Script.build(s);
     if (R.errs.length) { say('正在修正几条指令…'); r = await think(req + `\n\n你上次给出的指令：\n${s}\n软件报错：\n${R.errs.map(e => e.line + ' → ' + e.msg).join('\n')}\n请改正后按同样的格式重新完整输出。`, my.signal); s = String(r?.script || ''); if (Script.build(s).errs.length) { const p = prune(s); if (p) { s = p.s; bad = p.bad; } } }
     clearInterval(tick); const e = run(s, { put: 1, play: 1 }); if (e) { $('src').value = s; say('有一行没能画出来：' + (e[0].line ? '“' + e[0].line + '” ' : '') + e[0].msg, 1); } else { say((r.title ? r.title + '：' : '') + (r.note || '已生成演示。') + (bad.length ? ' 有 ' + bad.length + ' 行没看懂，已跳过：' + bad.join('；') : '')); clearPic(!!window.SOLO); markEx(); top3(); }
-  } catch (e) { clearInterval(tick); if (window.SOLO) { say(e.code === 'cancelled' ? '已停止。' : e.code === 'key' ? '密钥不对或已失效，请重新填写。' : e.code === 'busy' ? '对方服务器正忙，或这个密钥的额度用完了，过一会儿再试。' + (e.text ? '（' + e.text + '）' : '') : e.code === 'net' ? await why() : e.code === 'image_rejected' ? '这张图读不了，请换成 JPG 或 PNG。' : '识图没成功：' + (e.text || e.message || '返回内容异常') + '。可以再试一次。', e.code !== 'cancelled'); if (e.code === 'key') setup(true); } else if (/not_granted|sampling_disabled|not_declared|capability/.test(e.code)) { sample = null; $('pick').hidden = true; say('没有获得使用 Claude 的许可。可以把题图直接发到聊天里，让 Claude 写好指令再粘贴到这里。', 1); } else say(e.code === 'cancelled' ? '已停止。' : ERR[e.code] || '连接中断了，请再试一次。', e.code !== 'cancelled'); }
+  } catch (e) { clearInterval(tick); if (window.SOLO) { say(e.code === 'cancelled' ? '已停止。' : await errText(e), e.code !== 'cancelled'); if (/key|odd|net/.test(e.code)) setup(true); } else if (/not_granted|sampling_disabled|not_declared|capability/.test(e.code)) { sample = null; $('pick').hidden = true; say('没有获得使用 Claude 的许可。可以把题图直接发到聊天里，让 Claude 写好指令再粘贴到这里。', 1); } else say(e.code === 'cancelled' ? '已停止。' : ERR[e.code] || '连接中断了，请再试一次。', e.code !== 'cancelled'); }
   ctl = null; $('go').textContent = '开始演示';
 }
 function setPic(f) { if (!f || !/^image\//.test(f.type)) return; blob = f; $('pic').src = URL.createObjectURL(f); $('shot').hidden = false; ask(/[一-龥]/.test($('src').value) && $('src').value !== good ? $('src').value : ''); }
@@ -1198,17 +1210,37 @@ function solo() {
   const P = SPEC.slice(0, SPEC.indexOf('只输出一个 JSON')) + FORMAT + '\n\n请根据我发的题图或描述写指令。';
   $('copy').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(P); ok = true; } catch { const t = document.createElement('textarea'); t.value = P; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove(); } $('kmsg').textContent = ok ? '已复制。把它和题图一起发给能看图的 AI，再把得到的指令粘贴到上面的框里。' : '这个浏览器不让复制，请换系统浏览器打开本文件。'; };
   $('kv').innerHTML = Object.entries(VENDOR).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join(''); $('kv').value = conf.v;
-  const store = () => { try { localStorage.setItem('dgkey', JSON.stringify(conf)); } catch {} }, show = () => { const my = conf.v === 'my'; $('kmy').hidden = !my; $('kget').closest('ol').hidden = my; $('kget').href = VENDOR[conf.v].k || '#'; $('kk').value = keyOf(); $('ku').value = conf.u; $('km').value = conf.m; $('kdel').disabled = !keyOf(); };
+  const show = () => { const my = conf.v === 'my', lg = !!VENDOR[conf.v].login && !local; $('kmy').hidden = !my; $('kol').hidden = my || lg; $('kget').href = VENDOR[conf.v].k || '#'; $('klg').hidden = !lg; $('kman').open = !lg; $('kk').value = keyOf(); $('ku').value = conf.u; $('km').value = conf.m; $('kdel').disabled = !keyOf(); $('klogin').textContent = lg && keyOf() ? '重新登录' : '登录并授权'; };
+  const next = () => { if (ask.wait) { const w = ask.wait.trim(); ask.wait = ''; if (blob || w) { setup(false); ask(w); } } };
+  const test = async () => { $('kmsg').textContent = '正在测试…'; try { await chat('回复一个字：好', '', null, 1); conf.ok[conf.v] = 1; store(); show(); $('kmsg').textContent = '可以用了。'; next(); } catch (e) { if (e.code === 'key' || e.code === 'odd') { delete conf.keys[slot(conf.v)]; } store(); show(); $('kmsg').textContent = await errText(e); } };
   $('kv').onchange = () => { conf.v = $('kv').value; store(); show(); $('kmsg').textContent = ''; };
   $('set').onclick = () => setup($('key').hidden); show(); $('kloc').hidden = !local;
-  $('kdel').onclick = () => { delete conf.keys[slot(conf.v)]; store(); show(); $('kmsg').textContent = '已删除保存在本机的密钥。'; };
+  $('kdel').onclick = () => { delete conf.keys[slot(conf.v)]; delete conf.ok[conf.v]; store(); show(); $('kmsg').textContent = '已删除保存在本机的登录信息。'; };
   $('kok').onclick = async () => {
     const k = $('kk').value.trim().replace(/^Bearer\s+/i, ''); conf.u = $('ku').value; conf.m = $('km').value; if (!k) { $('kmsg').textContent = '还没有粘贴密钥。'; return; } if (conf.v === 'my' && (!/^https?:\/\//.test(conf.u) || !conf.m)) { $('kmsg').textContent = '接口地址要以 https:// 开头，模型名也要填。'; return; }
-    conf.keys[slot(conf.v)] = k; $('kok').disabled = true; $('kmsg').textContent = '正在测试…';
-    try { await chat('回复一个字：好', '', null, 1); store(); show(); $('kmsg').textContent = '可以用了。'; if (ask.wait) { const w = ask.wait.trim(); ask.wait = ''; setup(false); if (blob || w) ask(w); } }
-    catch (e) { if (e.code === 'key') { delete conf.keys[slot(conf.v)]; $('kmsg').textContent = '这个密钥不对，请重新复制一次，注意不要漏掉开头和结尾。'; } else { store(); show(); $('kmsg').textContent = e.code === 'net' ? '密钥已保存。' + await why() : e.code === 'busy' ? '密钥已保存，但对方现在很忙或额度不足，稍后再试。' : '密钥已保存，但测试返回：' + (e.text || e.status || '异常'); } }
-    $('kok').disabled = false;
+    conf.keys[slot(conf.v)] = k; $('kok').disabled = true; await test(); $('kok').disabled = false;
   };
+  $('kchk').onclick = async () => { // 逐家检测，不需要密钥
+    $('kchk').disabled = true; $('kmsg').textContent = '正在检测…'; const L = Object.values(VENDOR).filter((v, i, a) => v.u && a.findIndex(w => w.u === v.u) === i), T = { ok: '能用', cors: '不让网页调用', off: '这台设备连不上' };
+    const R = await Promise.all(L.map(v => probe(v.u))); $('kmsg').textContent = L.map((v, i) => v.n.split(/[ （]/)[0] + '：' + T[R[i]]).join('；') + '。'; $('kchk').disabled = false;
+  };
+  // OpenRouter 网页登录（OAuth PKCE），不用复制密钥
+  const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  $('klogin').onclick = async () => {
+    try {
+      const v = b64(crypto.getRandomValues(new Uint8Array(32))), c = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); sessionStorage.setItem('dgpk', v);
+      try { sessionStorage.removeItem('dgimg'); sessionStorage.setItem('dgwait', ask.wait || ''); if (blob) sessionStorage.setItem('dgimg', think.img || await shrink(blob)); } catch {}
+      location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(location.origin + location.pathname) + '&code_challenge=' + c + '&code_challenge_method=S256';
+    } catch { $('kmsg').textContent = '这个浏览器不支持网页登录，请换系统浏览器打开本页。'; }
+  };
+  const code = new URLSearchParams(location.search).get('code'); let pk = ''; try { pk = sessionStorage.getItem('dgpk') || ''; sessionStorage.removeItem('dgpk'); } catch {}
+  if (code) (async () => {
+    history.replaceState(null, '', location.pathname); setup(true); if (!pk) { $('kmsg').textContent = '登录信息已过期，请再点一次“登录并授权”。'; return; } $('kmsg').textContent = '登录成功，正在取回授权…';
+    try { const q = await fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, code_verifier: pk, code_challenge_method: 'S256' }) }), j = await q.json(); if (!j.key) throw 0; conf.v = 'or'; $('kv').value = 'or'; conf.keys.or = j.key; store(); show(); }
+    catch { $('kmsg').textContent = '没有取到授权，请再点一次“登录并授权”。'; return; }
+    try { const d = sessionStorage.getItem('dgimg'), w = sessionStorage.getItem('dgwait') || ''; sessionStorage.removeItem('dgimg'); sessionStorage.removeItem('dgwait'); if (d) { const a = atob(d.split(',')[1]), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); blob = new Blob([u], { type: 'image/jpeg' }); $('pic').src = URL.createObjectURL(blob); $('shot').hidden = false; } if (d || w) ask.wait = w || ' '; } catch {}
+    await test();
+  })();
 }
 function setup(on) { $('key').hidden = !on; $('set').setAttribute('aria-expanded', on); if (on) $('key').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
 
